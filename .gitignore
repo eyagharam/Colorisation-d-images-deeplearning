@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.env
+.DS_Store
+mlflow.db
+mlflow.db-*
+mlruns/
+mlartifacts/
+*.log
+# Full COCO datasets and derived outputs stay outside Git
+/data/raw/**
+!/data/raw/**/
+!/data/raw/**/*.dvc
+/data/processed/
+/models/checkpoints/
+/models/export/
+/reports/data/
+/reports/figures/
+/reports/metrics/
+.dvc/cache/
+/frontend/node_modules/
+/frontend/dist/
