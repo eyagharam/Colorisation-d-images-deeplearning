@@ -1,0 +1,11 @@
+dataset:
+  name: coco2017
+  train_dir: data/raw/coco2017/train2017
+  test_dir: data/raw/coco2017/val2017
+  image_size: 256
+  validation_fraction_from_train: 0.10
+  random_seed: 42
+color:
+  space: CIELAB
+  l_normalization: "L / 50 - 1"
+  ab_normalization: "ab / 128"

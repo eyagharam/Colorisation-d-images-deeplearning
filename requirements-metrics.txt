@@ -1,0 +1,5 @@
+-r requirements-mlops.txt
+# Optional heavyweight metrics; FID weights can require a download.
+lpips>=0.1.4,<1
+torchmetrics[image]>=1.5,<2
+torch-fidelity>=0.3,<1

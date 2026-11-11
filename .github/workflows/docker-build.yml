@@ -1,0 +1,17 @@
+name: Docker build (no push)
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provide tiny placeholder export directory for Docker build validation
+        run: |
+          mkdir -p models/export
+          touch models/export/.placeholder
+      - run: docker build -f backend/Dockerfile -t colorizer-backend:ci .
+      - run: docker build -f frontend/Dockerfile -t colorizer-frontend:ci .

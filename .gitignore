@@ -24,3 +24,4 @@ mlartifacts/
 .dvc/cache/
 /frontend/node_modules/
 /frontend/dist/
+/reports/audit/

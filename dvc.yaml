@@ -1,0 +1,62 @@
+stages:
+  audit_train:
+    cmd: python -m src.data.audit --input-dir data/raw/coco2017/train2017 --output reports/data/train_audit.json --limit 1000
+    deps:
+      - src/data/audit.py
+      - data/raw/coco2017/train2017
+    metrics:
+      - reports/data/train_audit.json:
+          cache: false
+  audit_test:
+    cmd: python -m src.data.audit --input-dir data/raw/coco2017/val2017 --output reports/data/test_audit.json --limit 1000
+    deps:
+      - src/data/audit.py
+      - data/raw/coco2017/val2017
+    metrics:
+      - reports/data/test_audit.json:
+          cache: false
+  split:
+    cmd: python -m src.data.splits --train-dir data/raw/coco2017/train2017 --test-dir data/raw/coco2017/val2017 --output-dir data/processed/manifests --seed 42 --val-fraction 0.10
+    deps:
+      - src/data/splits.py
+      - data/raw/coco2017/train2017
+      - data/raw/coco2017/val2017
+    outs:
+      - data/processed/manifests
+  reference_stats:
+    cmd: python -m src.data.reference_stats --sample 512
+    deps:
+      - src/data/reference_stats.py
+      - src/data/dataset.py
+      - data/processed/manifests
+    metrics:
+      - reports/data/train_reference_stats.json:
+          cache: false
+  train_unet:
+    cmd: python -m src.models.train --config configs/unet.yaml
+    deps:
+      - src/data/dataset.py
+      - src/data/color.py
+      - src/models
+      - src/utils
+      - configs/unet.yaml
+      - data/processed/manifests
+    outs:
+      - models/checkpoints/unet_best.pt
+    metrics:
+      - reports/metrics/unet_validation.json:
+          cache: false
+  train_pix2pix:
+    cmd: python -m src.models.train --config configs/pix2pix.yaml
+    deps:
+      - src/data/dataset.py
+      - src/data/color.py
+      - src/models
+      - src/utils
+      - configs/pix2pix.yaml
+      - data/processed/manifests
+    outs:
+      - models/checkpoints/pix2pix_best.pt
+    metrics:
+      - reports/metrics/pix2pix_validation.json:
+          cache: false

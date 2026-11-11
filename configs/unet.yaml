@@ -1,0 +1,17 @@
+experiment: colorization_unet
+model: unet
+seed: 42
+image_size: 256
+base_channels: 32
+batch_size: 8
+epochs: 25
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: null
+max_validation_samples: 512
+early_stopping_patience: 6
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/unet_best.pt
+report: reports/metrics/unet_validation.json
+lambda_l1: 100.0
+spectral_norm: false

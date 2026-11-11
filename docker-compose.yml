@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      MODEL_PATH: models/export/colorizer.onnx
+    ports:
+      - '8000:8000'
+    volumes:
+      - ./models/export:/app/models/export:ro
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - '3000:80'
+    depends_on:
+      - backend
+  mlflow:
+    image: python:3.11-slim
+    working_dir: /tracking
+    command: sh -c 'pip install --no-cache-dir "mlflow>=3.7,<5" && mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root /tracking/mlartifacts --host 0.0.0.0 --port 5000'
+    volumes:
+      - ./:/tracking
+    ports:
+      - '5000:5000'

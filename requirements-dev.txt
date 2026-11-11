@@ -1,0 +1,2 @@
+-r requirements-mlops.txt
+# Optional: CPU smoke tests require torch, install with the appropriate CPU/CUDA command first.

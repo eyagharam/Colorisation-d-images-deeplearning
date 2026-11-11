@@ -1,0 +1,17 @@
+experiment: colorization_pix2pix_ablation_spectral
+model: pix2pix
+seed: 42
+image_size: 256
+base_channels: 32
+batch_size: 8
+epochs: 40
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: null
+max_validation_samples: 512
+early_stopping_patience: 8
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/pix2pix_spectral_best.pt
+report: reports/metrics/pix2pix_spectral_validation.json
+lambda_l1: 100.0
+spectral_norm: true

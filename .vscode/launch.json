@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {"name": "API FastAPI (debug)", "type": "debugpy", "request": "launch", "module": "uvicorn", "args": ["backend.app.main:app", "--reload", "--port", "8000"], "console": "integratedTerminal"},
+    {"name": "Train U-Net", "type": "debugpy", "request": "launch", "module": "src.models.train", "args": ["--config", "configs/unet.yaml", "--smoke", "--epochs", "1", "--train-limit", "16", "--validation-limit", "8", "--batch-size", "2", "--base-channels", "8", "--image-size", "64"], "console": "integratedTerminal"}
+  ]
+}

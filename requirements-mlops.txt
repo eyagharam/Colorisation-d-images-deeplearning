@@ -1,0 +1,6 @@
+-r requirements.txt
+mlflow>=3.7,<5
+dvc>=3,<5
+onnx>=1.17,<2
+onnxruntime>=1.19,<2
+onnxscript>=0.4,<1
