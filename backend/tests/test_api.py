@@ -1,8 +1,12 @@
 import io
+import pytest
 from PIL import Image
 from fastapi.testclient import TestClient
 from backend.app.main import create_app
 
+@pytest.fixture(autouse=True)
+def force_missing_model(monkeypatch, tmp_path):
+    monkeypatch.setenv("MODEL_PATH", str(tmp_path / "absent.onnx"))
 
 def test_health_reports_absent_model():
     app=create_app()

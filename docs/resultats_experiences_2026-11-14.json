@@ -1,0 +1,268 @@
+{
+  "pix2pix_best_smoke_validation.json": {
+    "checkpoint": "models\\checkpoints\\pix2pix_best_smoke.pt",
+    "split": "validation",
+    "n_images": 16,
+    "metrics": {
+      "psnr": 17.754471555099165,
+      "ssim": 0.609902972355485,
+      "delta_e00": 19.12603396177292,
+      "mae_ab": 0.16458187950775027
+    },
+    "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+  },
+  "pix2pix_pilot_30.json": {
+    "model": "pix2pix",
+    "run_id": "d2b606d7739547478d1e5240fe73027d",
+    "checkpoint": "models\\checkpoints\\pix2pix_pilot_30.pt",
+    "best_epoch": 14,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 22.415402814082704,
+      "ssim": 0.8814374411012977,
+      "delta_e00": 11.785577472299337,
+      "mae_ab": 0.08115584369079443
+    },
+    "n_train": 1024,
+    "n_validation": 256,
+    "mode": "pilot",
+    "device": "cpu"
+  },
+  "pix2pix_spectral_best_smoke_validation.json": {
+    "checkpoint": "models\\checkpoints\\pix2pix_spectral_best_smoke.pt",
+    "split": "validation",
+    "n_images": 16,
+    "metrics": {
+      "psnr": 17.814177642543754,
+      "ssim": 0.6116942204535007,
+      "delta_e00": 19.116981625556946,
+      "mae_ab": 0.16460393276065588
+    },
+    "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+  },
+  "pix2pix_spectral_validation_smoke.json": {
+    "model": "pix2pix",
+    "run_id": "9d8e8506b8494f0db7e6bc7e12918d0a",
+    "checkpoint": "models\\checkpoints\\pix2pix_spectral_best_smoke.pt",
+    "best_epoch": 1,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 17.069928247501174,
+      "ssim": 0.5941904000937939,
+      "delta_e00": 20.189782857894897,
+      "mae_ab": 0.19085025414824486
+    },
+    "n_train": 32,
+    "n_validation": 8,
+    "mode": "smoke",
+    "device": "cpu"
+  },
+  "pix2pix_validation_smoke.json": {
+    "model": "pix2pix",
+    "run_id": "6623cc8eb3054ad4a5f23d4704d659e2",
+    "checkpoint": "models\\checkpoints\\pix2pix_best_smoke.pt",
+    "best_epoch": 1,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 17.035738354144264,
+      "ssim": 0.5934238694608212,
+      "delta_e00": 20.18668818473816,
+      "mae_ab": 0.19048059359192848
+    },
+    "n_train": 32,
+    "n_validation": 8,
+    "mode": "smoke",
+    "device": "cpu"
+  },
+  "unet_128_20.json": {
+    "model": "unet",
+    "run_id": "6932cc97831e4a5e9dfc0a54f1c56765",
+    "checkpoint": "models\\checkpoints\\unet_128_20_best.pt",
+    "best_epoch": 18,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 23.10075076288268,
+      "ssim": 0.9136443624738604,
+      "delta_e00": 10.297932427376509,
+      "mae_ab": 0.07395927626748744
+    },
+    "n_train": 8192,
+    "n_validation": 512,
+    "mode": "pilot",
+    "device": "cpu",
+    "last_checkpoint": "models/checkpoints/unet_128_20_last.pt",
+    "last_epoch": 20,
+    "resumed_from_run": null
+  },
+  "unet_128_c16.json": {
+    "model": "unet",
+    "run_id": "5cdca71e5b1d41cd9ca7bd899bcdfd4a",
+    "checkpoint": "models\\checkpoints\\unet_128_c16_best.pt",
+    "best_epoch": 19,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 23.107716543020697,
+      "ssim": 0.9133351384662092,
+      "delta_e00": 10.235848060343415,
+      "mae_ab": 0.07319825950980885
+    },
+    "n_train": 8192,
+    "n_validation": 512,
+    "mode": "pilot",
+    "device": "cpu",
+    "last_checkpoint": "models/checkpoints/unet_128_c16_last.pt",
+    "last_epoch": 20,
+    "resumed_from_run": "301cac568a4f4fcaa0b30fef97680746"
+  },
+  "unet_128_c16_chroma.json": {
+    "model": "unet",
+    "run_id": "286525a83b694447b032858d811f4d7a",
+    "checkpoint": "models\\checkpoints\\unet_128_c16_chroma_best.pt",
+    "best_epoch": 17,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 22.95736452702897,
+      "ssim": 0.9109976593172178,
+      "delta_e00": 10.516353249549866,
+      "mae_ab": 0.07355348170131037
+    },
+    "n_train": 8192,
+    "n_validation": 512,
+    "mode": "pilot",
+    "device": "cpu",
+    "last_checkpoint": "models/checkpoints/unet_128_c16_chroma_last.pt",
+    "last_epoch": 20,
+    "resumed_from_run": null
+  },
+  "unet_benchmark_128.json": {
+    "model": "unet",
+    "run_id": "ad195f8222744be384971938e31a1ba3",
+    "checkpoint": "models\\checkpoints\\unet_benchmark_128.pt",
+    "best_epoch": 1,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 22.761735159183264,
+      "ssim": 0.9047320524696261,
+      "delta_e00": 10.922431119251996,
+      "mae_ab": 0.07752157546565286
+    },
+    "n_train": 8192,
+    "n_validation": 512,
+    "mode": "benchmark",
+    "device": "cpu"
+  },
+  "unet_best_smoke_validation.json": {
+    "checkpoint": "models\\checkpoints\\unet_best_smoke.pt",
+    "split": "validation",
+    "n_images": 16,
+    "metrics": {
+      "psnr": 17.606539568806284,
+      "ssim": 0.6028941441327333,
+      "delta_e00": 19.25709593296051,
+      "mae_ab": 0.16742598498240113
+    },
+    "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+  },
+  "unet_overfit.json": {
+    "model": "unet",
+    "run_id": "985beb6c8829438cb9be5dd99e115ef8",
+    "checkpoint": "models\\checkpoints\\unet_overfit.pt",
+    "best_epoch": 100,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 21.96192146459946,
+      "ssim": 0.8351894542574883,
+      "delta_e00": 12.443918347358704,
+      "mae_ab": 0.08676146110519767
+    },
+    "n_train": 8,
+    "n_validation": 8,
+    "mode": "overfit",
+    "device": "cpu"
+  },
+  "unet_overfit_nodropout.json": {
+    "model": "unet",
+    "run_id": "93282ea4c11445d9881e0f3b61872737",
+    "checkpoint": "models\\checkpoints\\unet_overfit_nodropout.pt",
+    "best_epoch": 98,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 22.425725713451598,
+      "ssim": 0.8234575241804123,
+      "delta_e00": 11.877753734588623,
+      "mae_ab": 0.08055740362033248
+    },
+    "n_train": 8,
+    "n_validation": 8,
+    "mode": "overfit",
+    "device": "cpu"
+  },
+  "unet_overfit_nodropout_500.json": {
+    "model": "unet",
+    "run_id": "b3754eafc9464cc48d921f3146f33e6e",
+    "checkpoint": "models\\checkpoints\\unet_overfit_nodropout_500.pt",
+    "best_epoch": 499,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 28.455563998505596,
+      "ssim": 0.9220057427883148,
+      "delta_e00": 5.202240526676178,
+      "mae_ab": 0.035342137329280376
+    },
+    "n_train": 8,
+    "n_validation": 8,
+    "mode": "overfit",
+    "device": "cpu"
+  },
+  "unet_pilot.json": {
+    "model": "unet",
+    "run_id": "69b88687569c442799afa25208406597",
+    "checkpoint": "models\\checkpoints\\unet_pilot.pt",
+    "best_epoch": 10,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 23.264867804716605,
+      "ssim": 0.9139748341403902,
+      "delta_e00": 10.6027702530846,
+      "mae_ab": 0.07477708405713202
+    },
+    "n_train": 1024,
+    "n_validation": 256,
+    "mode": "pilot",
+    "device": "cpu"
+  },
+  "unet_pilot_30.json": {
+    "model": "unet",
+    "run_id": "1eaadb897552462bba317c13791f31b8",
+    "checkpoint": "models\\checkpoints\\unet_pilot_30.pt",
+    "best_epoch": 27,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 23.412745160149562,
+      "ssim": 0.9162771927658468,
+      "delta_e00": 10.397553623188287,
+      "mae_ab": 0.07382991477788892
+    },
+    "n_train": 1024,
+    "n_validation": 256,
+    "mode": "pilot",
+    "device": "cpu"
+  },
+  "unet_validation_smoke.json": {
+    "model": "unet",
+    "run_id": "1d255ae82d5844239486d8e362a9e2d7",
+    "checkpoint": "models\\checkpoints\\unet_best_smoke.pt",
+    "best_epoch": 1,
+    "selection_metric": "validation/mae_ab",
+    "validation": {
+      "psnr": 16.855826021599647,
+      "ssim": 0.5854674093425274,
+      "delta_e00": 20.378883600234985,
+      "mae_ab": 0.19467497803270817
+    },
+    "n_train": 32,
+    "n_validation": 8,
+    "mode": "smoke",
+    "device": "cpu"
+  }
+}

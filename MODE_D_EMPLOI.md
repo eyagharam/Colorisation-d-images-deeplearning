@@ -147,6 +147,42 @@ python -m src.models.train --config configs/unet.yaml --smoke --epochs 1 --train
 
 Les checkpoints `*smoke.pt` et rapports correspondants sont isolés des runs complets.
 
+### Reprise du pilote U-Net 128×128
+
+Depuis la racine du projet, démarrer l'expérience dédiée (8 192 images train,
+512 images de validation séparées, au maximum 20 époques) :
+
+```powershell
+.\.venv\Scripts\python.exe -m src.models.train --config configs/unet_128_20.yaml
+```
+
+Quand `last_checkpoint` est configuré, chaque époque terminée sauvegarde les
+poids, les optimiseurs, le meilleur score, le compteur d'arrêt anticipé et les
+états aléatoires. Le fichier `*_best.pt` reste réservé à l'évaluation ; le fichier
+`*_last.pt` sert à reprendre. Conserver les deux fichiers ensemble.
+
+Après une interruption et après l'arrêt du processus précédent :
+
+```powershell
+.\.venv\Scripts\python.exe -m src.models.train --config configs/unet_128_20.yaml --resume models/checkpoints/unet_128_20_last.pt
+```
+
+La reprise commence à l'époque suivant la dernière époque sauvegardée ; une
+époque interrompue est recalculée. Elle ouvre un nouveau run MLflow avec un lien
+`resumed_from_run` vers le run précédent. Les paramètres d'apprentissage et les
+manifestes doivent rester identiques. Une expérience déjà terminée ou ayant
+atteint son arrêt anticipé n'est pas relancée par cette commande. Pour prolonger
+une expérience ayant atteint seulement sa limite d'époques, augmenter `epochs`
+dans sa configuration avant de reprendre.
+
+La restauration des états aléatoires a été vérifiée sur CPU, avec
+`num_workers=0`, par comparaison avec deux époques continues sur de petites
+images synthétiques, pour U-Net et Pix2Pix. Cela ne garantit pas une identité
+numérique entre matériels, versions de PyTorch ou configurations de workers.
+Les anciens snapshots sans états aléatoires restent lisibles avec un avertissement.
+Avec `last_checkpoint`, un lancement sans `--resume` refuse d'écraser des sorties
+existantes. Pour une nouvelle expérience, choisir de nouveaux chemins.
+
 ## 6. Évaluation, ONNX, registry
 
 ```powershell

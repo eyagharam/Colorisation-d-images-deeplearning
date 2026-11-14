@@ -7,6 +7,7 @@ Use notebook smoke-mode overrides before launching expensive full training.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -20,7 +21,7 @@ from tqdm.auto import tqdm
 
 from src.data.dataset import CocoLabDataset
 from src.models.architecture import PatchDiscriminator, UNetGenerator
-from src.models.losses import discriminator_objective, generator_objective
+from src.models.losses import discriminator_objective, generator_objective, reconstruction_loss
 from src.utils.metrics import image_metrics, mean_metrics
 from src.utils.visualization import save_examples
 
@@ -40,6 +41,12 @@ def load_yaml(path: str | Path) -> dict:
     config = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
     if config['model'] not in {'unet', 'pix2pix'}:
         raise ValueError('model must be unet or pix2pix')
+    weight = float(config.get('chroma_weight', 0.0))
+    scale = float(config.get('chroma_scale', 40.0))
+    if not np.isfinite(weight) or weight < 0 or not np.isfinite(scale) or scale <= 0:
+        raise ValueError('Use finite chroma_weight >= 0 and chroma_scale > 0')
+    if weight and config['model'] != 'unet':
+        raise ValueError('The chroma-weighted ablation is currently restricted to U-Net')
     return config
 
 
@@ -50,6 +57,37 @@ def load_generator(checkpoint: str | Path, device: str | torch.device = 'cpu'):
     model.load_state_dict(ckpt['generator'])
     model.to(device).eval()
     return model, ckpt
+
+
+def load_resume_state(path: str | Path, cfg: dict, manifests: dict) -> dict:
+    """Validate a locally produced training snapshot before restoring it."""
+    state = torch.load(path, map_location='cpu', weights_only=True)
+    keys = ('epoch', 'config', 'generator', 'gen_optimizer', 'best_value',
+            'best_metrics', 'best_epoch', 'stale', 'run_id')
+    if not all(key in state for key in keys):
+        raise ValueError('Resume requires a last checkpoint, not an inference/best checkpoint')
+    compatible = ('model', 'image_size', 'base_channels', 'batch_size', 'seed',
+                  'learning_rate', 'num_workers', 'max_train_samples',
+                  'max_validation_samples', 'early_stopping_patience', 'lambda_l1',
+                  'spectral_norm', 'overfit', 'disable_dropout', 'mode')
+    for key in compatible:
+        if cfg.get(key) != state['config'].get(key):
+            raise ValueError(f'Resume configuration differs: {key}')
+    for key, default in (('chroma_weight', 0.0), ('chroma_scale', 40.0)):
+        if float(cfg.get(key, default)) != float(state['config'].get(key, default)):
+            raise ValueError(f'Resume configuration differs: {key}')
+    for key in ('checkpoint', 'last_checkpoint'):
+        if Path(cfg[key]).resolve() != Path(state['config'][key]).resolve():
+            raise ValueError(f'Resume output path differs: {key}')
+    if state.get('manifests') is not None and state['manifests'] != manifests:
+        raise ValueError('Dataset manifests changed since the saved epoch')
+    if not Path(cfg['checkpoint']).is_file():
+        raise FileNotFoundError('The associated best checkpoint must be preserved for resume')
+    if int(state['epoch']) >= int(cfg['epochs']):
+        raise ValueError('This checkpoint already reached the configured epoch limit')
+    if state['stale'] >= int(cfg.get('early_stopping_patience', 9999)):
+        raise ValueError('This checkpoint already reached early stopping')
+    return state
 
 
 @torch.no_grad()
@@ -71,7 +109,8 @@ def validation_epoch(model: nn.Module, loader: DataLoader, device: torch.device)
 def train(config_path: str | Path, *, train_limit: int | None = None,
           validation_limit: int | None = None, epochs: int | None = None,
           image_size: int | None = None, batch_size: int | None = None,
-          base_channels: int | None = None, smoke: bool = False) -> dict:
+          base_channels: int | None = None, smoke: bool = False,
+          resume: str | Path | None = None) -> dict:
     """Execute training and return best checkpoint and last validation metrics.
 
     In smoke mode, checkpoint paths are isolated so they cannot overwrite a full run.
@@ -95,22 +134,55 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
         cfg['checkpoint'] = str(Path('models/checkpoints') / f"{Path(cfg['checkpoint']).stem}_smoke.pt")
         cfg['report'] = str(Path('reports/metrics') / f"{Path(cfg['report']).stem}_smoke.json")
         cfg['experiment'] = cfg['experiment'] + '_smoke'
+        if cfg.get('last_checkpoint'):
+            last = Path(cfg['last_checkpoint'])
+            cfg['last_checkpoint'] = str(last.with_name(last.stem + '_smoke' + last.suffix))
     if cfg['epochs'] < 1:
         raise ValueError('epochs must be >=1')
+    if resume and not cfg.get('last_checkpoint'):
+        raise ValueError('Configure last_checkpoint before resuming')
+    if cfg.get('last_checkpoint'):
+        paths = [Path(cfg[key]).resolve() for key in ('checkpoint', 'last_checkpoint', 'report')]
+        if len(set(paths)) != len(paths):
+            raise ValueError('Best checkpoint, last checkpoint and report need distinct paths')
+        if resume and Path(resume).resolve() != paths[1]:
+            raise ValueError('--resume must point to the configured last_checkpoint')
+        if not resume and any(path.exists() for path in paths):
+            raise FileExistsError('Outputs already exist; use --resume or choose new output paths')
     set_seed(int(cfg['seed']))
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    training = CocoLabDataset('data/processed/manifests/train.csv',
-                              size=int(cfg['image_size']), augment=True,
-                              limit=cfg.get('max_train_samples'))
-    validation = CocoLabDataset('data/processed/manifests/validation.csv',
-                                size=int(cfg['image_size']), augment=False,
-                                limit=cfg.get('max_validation_samples'))
+    overfit = bool(cfg.get('overfit', False))
+    mode = 'overfit' if overfit else ('smoke' if smoke else cfg.get('mode', 'full'))
+
+    training = CocoLabDataset(
+        'data/processed/manifests/train.csv',
+        size=int(cfg['image_size']),
+        augment=not overfit,
+        limit=cfg.get('max_train_samples'),
+    )
+
+    validation = CocoLabDataset(
+        'data/processed/manifests/train.csv' if overfit
+        else 'data/processed/manifests/validation.csv',
+        size=int(cfg['image_size']),
+        augment=False,
+        limit=cfg.get('max_train_samples') if overfit
+        else cfg.get('max_validation_samples'),
+    )
+    manifests = {
+        str(dataset.manifest): hashlib.sha256(dataset.manifest.read_bytes()).hexdigest()
+        for dataset in (training, validation)
+    }
     kwargs = dict(num_workers=int(cfg['num_workers']), pin_memory=(device.type == 'cuda'))
     train_loader = DataLoader(training, batch_size=int(cfg['batch_size']),
                               shuffle=True, **kwargs)
     val_loader = DataLoader(validation, batch_size=int(cfg['batch_size']),
                             shuffle=False, **kwargs)
     generator = UNetGenerator(int(cfg['base_channels'])).to(device)
+    if overfit and cfg.get('disable_dropout', False):
+        for module in generator.modules():
+            if isinstance(module, nn.Dropout):
+                module.p = 0.0
     pix2pix = cfg['model'] == 'pix2pix'
     discriminator = (PatchDiscriminator(int(cfg['base_channels']),
                       spectral=bool(cfg.get('spectral_norm', False))).to(device)
@@ -123,12 +195,42 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
     mlflow.set_tracking_uri(cfg.get('mlflow_uri', 'sqlite:///mlflow.db'))
     mlflow.set_experiment(cfg['experiment'])
     best_value, stale, best_metrics, best_epoch = float('inf'), 0, None, 0
+    start_epoch = 1
+    restored = None
+    if resume:
+        restored = load_resume_state(resume, cfg, manifests)
+        generator.load_state_dict(restored['generator'])
+        gen_optimizer.load_state_dict(restored['gen_optimizer'])
+        if discriminator is not None:
+            discriminator.load_state_dict(restored['discriminator'])
+            disc_optimizer.load_state_dict(restored['disc_optimizer'])
+        best_value, best_metrics = restored['best_value'], restored['best_metrics']
+        best_epoch, stale = restored['best_epoch'], restored['stale']
+        start_epoch = int(restored['epoch']) + 1
+        print(f'Resuming at epoch {start_epoch}/{cfg["epochs"]}')
     summary = {}
     with mlflow.start_run(run_name=f"{cfg['model']}-{'smoke' if smoke else 'training'}") as active_run:
         mlflow.log_params({k: v for k, v in cfg.items() if v is not None and isinstance(v, (str, bool, int, float))})
-        mlflow.set_tags({'data': 'COCO2017', 'colorspace': 'CIELAB', 'mode': 'smoke' if smoke else 'full',
-                         'model_family': cfg['model']})
-        for epoch in range(1, cfg['epochs'] + 1):
+        mlflow.set_tags({'data': 'COCO2017', 'colorspace': 'CIELAB', 'mode': mode,
+                         'model_family': cfg['model'],
+                         'reconstruction_objective': (
+                             'chroma_weighted_l1' if cfg.get('chroma_weight', 0.0) else 'l1'
+                         )})
+        if restored is not None:
+            mlflow.set_tags({'resumed_from_run': restored['run_id'],
+                             'resumed_from_epoch': restored['epoch']})
+            if restored.get('rng') is not None:
+                rng = restored['rng']
+                random.setstate(rng['python'])
+                numpy_state = rng['numpy']
+                np.random.set_state((numpy_state[0], np.array(numpy_state[1], dtype='uint32'),
+                                     *numpy_state[2:]))
+                torch.set_rng_state(rng['torch'])
+                if torch.cuda.is_available() and rng.get('cuda') is not None:
+                    torch.cuda.set_rng_state_all(rng['cuda'])
+            else:
+                print('Older snapshot: random states unavailable; continuation may differ.')
+        for epoch in range(start_epoch, cfg['epochs'] + 1):
             generator.train()
             if discriminator is not None:
                 discriminator.train()
@@ -137,7 +239,10 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
                 l, ab = l.to(device), ab.to(device)
                 pred = generator(l)
                 if discriminator is None:
-                    loss_g = nn.functional.l1_loss(pred, ab)
+                    loss_g = reconstruction_loss(
+                        pred, ab, float(cfg.get('chroma_weight', 0.0)),
+                        float(cfg.get('chroma_scale', 40.0)),
+                    )
                     gen_optimizer.zero_grad(set_to_none=True)
                     loss_g.backward()
                     gen_optimizer.step()
@@ -178,18 +283,61 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
                          'epoch': epoch, 'validation': vals}
                 temp_path = checkpoint.with_suffix('.tmp')
                 torch.save(saved, temp_path); temp_path.replace(checkpoint)
-                if sample is not None:
-                    figure = save_examples(*sample, Path('reports/figures') / f"{cfg['model']}_{'smoke' if smoke else 'best'}.png")
+                if sample is not None and cfg.get('save_figures', True):
+                    figure_name = (
+                        f'{checkpoint.stem}.png' if overfit
+                        else f"{cfg['model']}_{'smoke' if smoke else 'best'}.png"
+                    )
+                    figure = save_examples(*sample, Path('reports/figures') / figure_name)
                     mlflow.log_artifact(str(figure), artifact_path='visualizations')
             else:
                 stale += 1
+
+            if cfg.get('last_checkpoint'):
+                last_path = Path(cfg['last_checkpoint'])
+                last_path.parent.mkdir(parents=True, exist_ok=True)
+                state = {
+                    'epoch': epoch,
+                    'config': dict(cfg),
+                    'run_id': active_run.info.run_id,
+                    'generator': generator.state_dict(),
+                    'gen_optimizer': gen_optimizer.state_dict(),
+                    'discriminator': (
+                        discriminator.state_dict()
+                        if discriminator is not None else None
+                    ),
+                    'disc_optimizer': (
+                        disc_optimizer.state_dict()
+                        if disc_optimizer is not None else None
+                    ),
+                    'best_value': best_value,
+                    'best_metrics': best_metrics,
+                    'best_epoch': best_epoch,
+                    'stale': stale,
+                    'manifests': manifests,
+                }
+                numpy_state = np.random.get_state()
+                state['rng'] = {
+                    'python': random.getstate(),
+                    'numpy': (numpy_state[0], numpy_state[1].tolist(), *numpy_state[2:]),
+                    'torch': torch.get_rng_state(),
+                    'cuda': torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+                }
+                temporary = last_path.with_suffix('.tmp')
+                torch.save(state, temporary)
+                temporary.replace(last_path)
+
             if stale >= int(cfg.get('early_stopping_patience', 9999)):
-                print(f'Early stopping after epoch {epoch}'); break
+                print(f'Early stopping after epoch {epoch}')
+                break
         summary = {'model': cfg['model'], 'run_id': active_run.info.run_id,
                    'checkpoint': str(checkpoint), 'best_epoch': best_epoch,
                    'selection_metric': 'validation/mae_ab', 'validation': best_metrics,
                    'n_train': len(training), 'n_validation': len(validation),
-                   'mode': 'smoke' if smoke else 'full', 'device': str(device)}
+                   'mode': mode, 'device': str(device)}
+        if cfg.get('last_checkpoint'):
+            summary.update(last_checkpoint=cfg['last_checkpoint'], last_epoch=epoch,
+                           resumed_from_run=restored['run_id'] if restored else None)
         report_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
         mlflow.log_artifact(str(report_path), artifact_path='metrics')
         mlflow.log_artifact(str(checkpoint), artifact_path='checkpoints')
@@ -207,10 +355,11 @@ def main():
     parser.add_argument('--batch-size', type=int)
     parser.add_argument('--base-channels', type=int)
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--resume', type=Path, help='Resume a trusted local last checkpoint')
     a = parser.parse_args()
     print(json.dumps(train(a.config, train_limit=a.train_limit,
              validation_limit=a.validation_limit, epochs=a.epochs, image_size=a.image_size,
-             batch_size=a.batch_size, base_channels=a.base_channels, smoke=a.smoke),
+             batch_size=a.batch_size, base_channels=a.base_channels, smoke=a.smoke, resume=a.resume),
              indent=2, ensure_ascii=False))
 
 
