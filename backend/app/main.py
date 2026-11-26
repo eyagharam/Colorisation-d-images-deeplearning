@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import base64
+import io
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 
+from PIL import Image
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -36,7 +38,8 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=[
         'http://localhost:5173', 'http://127.0.0.1:5173',
         'http://localhost:3000', 'http://127.0.0.1:3000'],
-        allow_credentials=False, allow_methods=['GET', 'POST'], allow_headers=['*'])
+        allow_credentials=False, allow_methods=['GET', 'POST'], allow_headers=['*'],
+        expose_headers=['X-Inference-Latency-Ms'])
     @app.get('/health', response_model=HealthResponse)
     async def health():
         try:
@@ -76,9 +79,11 @@ def create_app() -> FastAPI:
     async def predict(file: UploadFile = File(...)):
         png, latency = await _run(file)
         model = app.state.colorizer
+        with Image.open(io.BytesIO(png)) as output:
+            width, height = output.size
         return {'image_png_base64': base64.b64encode(png).decode('ascii'),
                 'inference_latency_ms': latency, 'model_version': model.model_version,
-                'width': model.size, 'height': model.size}
+                'width': width, 'height': height}
 
     @app.post('/predict/visualize', responses={200: {'content': {'image/png': {}}}})
     async def visualize(file: UploadFile = File(...)):

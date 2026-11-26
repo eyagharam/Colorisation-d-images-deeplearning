@@ -3,7 +3,7 @@
 **Projet de Deep Learning Avancé — année universitaire 2026–2027.**
 Axe 2 : intelligence artificielle générative en imagerie, selon les deux PDF de cadrage.
 
-**DÉMARRAGE :** lire [MODE_D_EMPLOI.md](MODE_D_EMPLOI.md) puis exécuter les 12 notebooks
+**DÉMARRAGE :** lire [MODE_D_EMPLOI.md](MODE_D_EMPLOI.md) puis parcourir les notebooks
 numérotés dans `notebooks/` depuis **VS Code**.
 
 ## Architecture logique
@@ -21,7 +21,7 @@ COCO RGB → audit → manifests train/validation/test → Lab (L → ab)
 
 ## Livrables
 
-- 12 Jupyter notebooks exécutables dans VS Code, avec paramètres smoke/full.
+- 12 notebooks de parcours (00–11) et un notebook de diagnostic (12) dans VS Code.
 - Modules PyTorch réutilisables (`src/`) et configuration YAML.
 - Splits COCO reproductibles, DVC (`dvc.yaml`), MLflow Tracking / Registry.
 - Mesures de qualité, export ONNX, backend FastAPI et frontend React.
@@ -41,3 +41,8 @@ python -m src.models.train --config configs/unet.yaml --smoke --epochs 1 --train
 ```
 
 Consulter **MODE_D_EMPLOI.md** pour les instructions complètes, adaptées à Windows.
+
+État de reprise : [exigences des deux PDF et écarts restants](docs/CONFORMITE_PDF.md),
+[réparation API et démarrage du modèle COCO entraîné](docs/REPRISE_API_2026-11-26.md).
+Le [rendu pleine image](docs/RENDU_IMAGE_ENTIERE.md) conserve maintenant le cadrage
+et les dimensions des photos ; la désaturation du modèle reste à améliorer.

@@ -9,6 +9,7 @@ export default function App() {
   const [outputUrl, setOutputUrl] = useState(null);
   const [position, setPosition] = useState(50);
   const [latency, setLatency] = useState(null);
+  const [clientLatency, setClientLatency] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState(null);
@@ -22,19 +23,23 @@ export default function App() {
     if(f.size>10*1024*1024) {setError('Fichier supérieur à 10 Mo.');return;}
     if(inputUrl) URL.revokeObjectURL(inputUrl);
     if(outputUrl) URL.revokeObjectURL(outputUrl);
-    setFile(f); setInputUrl(URL.createObjectURL(f));setOutputUrl(null);setLatency(null);setError('');
+    setFile(f); setInputUrl(URL.createObjectURL(f));setOutputUrl(null);setLatency(null);setClientLatency(null);setError('');
   }
   async function colorize() {
     if(!file) return;
     setBusy(true);setError('');
     try{
       const form=new FormData();form.append('file',file);
+      const started=performance.now();
       const response=await fetch(`${API}/predict/visualize`,{method:'POST',body:form});
       if(!response.ok){let err;try{err=await response.json()}catch{};throw new Error(err?.detail||`HTTP ${response.status}`)}
       const image=await response.blob();
+      setClientLatency(performance.now()-started);
       if(outputUrl) URL.revokeObjectURL(outputUrl);
       setOutputUrl(URL.createObjectURL(image));
-      setLatency(Number(response.headers.get('X-Inference-Latency-Ms')));
+      const serverHeader=response.headers.get('X-Inference-Latency-Ms');
+      const serverMs=serverHeader===null?null:Number(serverHeader);
+      setLatency(serverMs!==null&&Number.isFinite(serverMs)&&serverMs>=0?serverMs:null);
     }catch(e){setError(`Échec de l'inférence : ${e.message}`)}finally{setBusy(false)}
   }
   async function startCamera() {
@@ -60,7 +65,7 @@ export default function App() {
       <video ref={videoRef} autoPlay muted playsInline style={{display:cameraOn?'block':'none',width:'100%',marginTop:14,borderRadius:12}}/>
       {cameraOn&&<button className="outline" onClick={capture}>Capturer la photo</button>}
       <p className="muted">Exemples de démonstration :</p><div className="samples">{[1,2,3].map(i=><img key={i} src={`/examples/sample${i}.png`} alt={`Exemple ${i}`} onClick={async()=>{const res=await fetch(`/examples/sample${i}.png`);selectFile(new File([await res.blob()],`sample${i}.png`,{type:'image/png'}))}}/>)}</div>
-    </article><article className="panel"><h2>Résultat</h2>{!outputUrl?<div className="empty"><Sparkles size={36}/><strong>La colorisation apparaîtra ici.</strong><span>Comparez ensuite l'avant et l'après en déplaçant le curseur.</span></div>:<><div className="comparison" style={{'--pos':position+'%'}}><img src={outputUrl} className="after" alt="Image colorisée"/><div className="before"><img src={inputUrl} alt="Image originale"/></div><input type="range" min="0" max="100" value={position} onChange={e=>setPosition(Number(e.target.value))} aria-label="Comparaison avant après"/><div className="handle"/></div><div className="resultActions"><span><Clock3 size={16}/> {latency?.toFixed(1)} ms (serveur)</span><a href={outputUrl} download="colorized.png"><Download size={17}/> Télécharger PNG</a></div></>}
+    </article><article className="panel"><h2>Résultat</h2>{!outputUrl?<div className="empty"><Sparkles size={36}/><strong>La colorisation apparaîtra ici.</strong><span>Comparez ensuite l'avant et l'après en déplaçant le curseur.</span></div>:<><div className="comparison" style={{'--pos':position+'%'}}><img src={outputUrl} className="after" alt="Image colorisée"/><div className="before"><img src={inputUrl} alt="Image originale"/></div><input type="range" min="0" max="100" value={position} onChange={e=>setPosition(Number(e.target.value))} aria-label="Comparaison avant après"/><div className="handle"/></div><div className="resultActions"><span><Clock3 size={16}/> {latency===null?'Latence serveur indisponible':`${latency.toFixed(1)} ms (serveur)`} / {clientLatency?.toFixed(1)} ms (client)</span><a href={outputUrl} download="colorized.png"><Download size={17}/> Télécharger PNG</a></div></>}
     {error&&<div role="alert" className="error"><AlertTriangle size={17}/>{error}</div>}</article></section>
     <footer>COCO 2017 · PyTorch · MLflow · DVC · FastAPI · React · ONNX Runtime · Projet académique</footer>
   </main>;

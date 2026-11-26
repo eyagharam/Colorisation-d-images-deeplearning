@@ -23,5 +23,5 @@ class PredictResponse(BaseModel):
     image_png_base64: str
     inference_latency_ms: float = Field(ge=0)
     model_version: str
-    width: int
-    height: int
+    width: int = Field(gt=0, description='Output width after EXIF orientation, in pixels')
+    height: int = Field(gt=0, description='Output height after EXIF orientation, in pixels')

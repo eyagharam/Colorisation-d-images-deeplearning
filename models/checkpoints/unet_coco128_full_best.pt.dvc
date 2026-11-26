@@ -1,0 +1,5 @@
+outs:
+- md5: 09317ab66ee9ee5a89556f10d50381bf
+  size: 4194413
+  hash: md5
+  path: unet_coco128_full_best.pt

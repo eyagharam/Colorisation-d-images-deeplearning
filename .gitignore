@@ -16,8 +16,12 @@ mlartifacts/
 !/data/raw/**/
 !/data/raw/**/*.dvc
 /data/processed/
-/models/checkpoints/
-/models/export/
+/models/checkpoints/**
+!/models/checkpoints/**/
+!/models/checkpoints/**/*.dvc
+/models/export/**
+!/models/export/**/
+!/models/export/**/*.dvc
 /reports/data/
 /reports/figures/
 /reports/metrics/

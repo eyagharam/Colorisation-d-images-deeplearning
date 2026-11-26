@@ -1,0 +1,5 @@
+outs:
+- md5: a2c0439a4e1f11ced009e6a238a23797
+  size: 4194587
+  hash: md5
+  path: pix2pix_coco128_full_best.pt

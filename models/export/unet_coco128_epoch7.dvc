@@ -1,0 +1,6 @@
+outs:
+- md5: 991bfa7e868a29633747cbaa6fb3e323.dir
+  size: 4242451
+  nfiles: 3
+  hash: md5
+  path: unet_coco128_epoch7
