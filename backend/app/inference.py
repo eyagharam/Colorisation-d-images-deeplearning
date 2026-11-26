@@ -21,7 +21,7 @@ class ONNXColorizer:
             raise FileNotFoundError(f'Missing ONNX metadata: {metadata}')
         self.metadata = json.loads(metadata.read_text(encoding='utf-8'))
         self.size = int(self.metadata['image_size'])
-        self.model_version = self.model_path.name
+        self.model_version = self.metadata.get('model_version', self.model_path.name)
 
     def predict_bytes(self, raw: bytes) -> tuple[bytes, float]:
         if not raw:

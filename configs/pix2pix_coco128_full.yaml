@@ -1,0 +1,25 @@
+# Comparison with the CPU-oriented U-Net baseline at 128x128.
+# Measure one epoch using --epochs 1 before continuing with --resume.
+experiment: colorization_pix2pix_coco128_full
+mode: full
+model: pix2pix
+seed: 42
+image_size: 128
+base_channels: 16
+batch_size: 2
+epochs: 20
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: null
+max_validation_samples: 512
+early_stopping_patience: 5
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/pix2pix_coco128_full_best.pt
+report: reports/metrics/pix2pix_coco128_full.json
+last_checkpoint: models/checkpoints/pix2pix_coco128_full_last.pt
+lambda_l1: 100.0
+spectral_norm: false
+overfit: false
+disable_dropout: false
+save_figures: false
+chroma_weight: 0.0

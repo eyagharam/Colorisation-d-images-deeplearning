@@ -1,0 +1,25 @@
+# Full training partition at a CPU-oriented 128x128 resolution.
+# Validate the full pixel-decode audit before running this experiment.
+experiment: colorization_unet_coco128_full
+mode: full
+model: unet
+seed: 42
+image_size: 128
+base_channels: 16
+batch_size: 2
+epochs: 20
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: null
+max_validation_samples: 512
+early_stopping_patience: 5
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/unet_coco128_full_best.pt
+report: reports/metrics/unet_coco128_full.json
+last_checkpoint: models/checkpoints/unet_coco128_full_last.pt
+lambda_l1: 100.0
+spectral_norm: false
+overfit: false
+disable_dropout: false
+save_figures: false
+chroma_weight: 0.0
