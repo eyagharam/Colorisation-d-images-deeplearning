@@ -1,0 +1,6 @@
+outs:
+- md5: 3beaec36304cdcdb5262e6752982712a.dir
+  size: 51034746
+  nfiles: 2
+  hash: md5
+  path: latent_resnet18_pilot

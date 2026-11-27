@@ -1,0 +1,5 @@
+# Install after the existing CPU environment; no replacement of torch required.
+-r requirements-perceptual-cpu.txt
+torchmetrics==1.8.2
+torch-fidelity==0.3.0
+lightning-utilities==0.15.3

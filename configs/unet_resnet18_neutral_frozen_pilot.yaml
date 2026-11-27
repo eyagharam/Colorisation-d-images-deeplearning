@@ -1,0 +1,30 @@
+# First bounded learning pilot after the neutral-head initialization checks.
+# Fresh experiment: sample sizes differ from the one-epoch benchmark.
+experiment: colorization_unet_resnet18_neutral_frozen_pilot
+mode: pilot
+model: unet
+generator_arch: resnet18_unet
+pretrained_encoder: true
+freeze_encoder: true
+output_init: neutral
+encoder_weights: F:/Colorisation_COCO/torch-cache/hub/checkpoints/resnet18-f37072fd.pth
+seed: 42
+image_size: 128
+base_channels: 16
+batch_size: 2
+epochs: 5
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: 8192
+max_validation_samples: 512
+early_stopping_patience: 3
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/unet_resnet18_neutral_frozen_pilot_best.pt
+last_checkpoint: models/checkpoints/unet_resnet18_neutral_frozen_pilot_last.pt
+report: reports/metrics/unet_resnet18_neutral_frozen_pilot.json
+lambda_l1: 100.0
+spectral_norm: false
+overfit: false
+disable_dropout: false
+save_figures: false
+chroma_weight: 0.0

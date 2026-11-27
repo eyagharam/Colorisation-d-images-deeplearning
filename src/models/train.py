@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 
 from src.data.dataset import CocoLabDataset
-from src.models.architecture import PatchDiscriminator, UNetGenerator
+from src.models.architecture import PatchDiscriminator, build_generator
 from src.models.losses import discriminator_objective, generator_objective, reconstruction_loss
 from src.utils.metrics import image_metrics, mean_metrics
 from src.utils.visualization import save_examples
@@ -41,6 +41,18 @@ def load_yaml(path: str | Path) -> dict:
     config = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
     if config['model'] not in {'unet', 'pix2pix'}:
         raise ValueError('model must be unet or pix2pix')
+    architecture = config.get('generator_arch', 'unet')
+    if architecture not in {'unet', 'resnet18_unet'}:
+        raise ValueError('generator_arch must be unet or resnet18_unet')
+    for key in ('freeze_encoder', 'pretrained_encoder'):
+        if key in config and not isinstance(config[key], bool):
+            raise ValueError(f'{key} must be a YAML boolean')
+    if config.get('pretrained_encoder') and architecture != 'resnet18_unet':
+        raise ValueError('pretrained_encoder requires generator_arch=resnet18_unet')
+    if config.get('output_init', 'default') not in {'default', 'neutral'}:
+        raise ValueError('output_init must be default or neutral')
+    if config.get('output_init', 'default') != 'default' and architecture != 'resnet18_unet':
+        raise ValueError('output_init=neutral is restricted to generator_arch=resnet18_unet')
     weight = float(config.get('chroma_weight', 0.0))
     scale = float(config.get('chroma_scale', 40.0))
     if not np.isfinite(weight) or weight < 0 or not np.isfinite(scale) or scale <= 0:
@@ -50,13 +62,51 @@ def load_yaml(path: str | Path) -> dict:
     return config
 
 
+def generator_metadata(ckpt):
+    # Last snapshots keep architecture metadata under config, unlike best snapshots.
+    metadata = dict(ckpt)
+    for key in ('base_channels', 'image_size', 'model'):
+        if key not in metadata:
+            metadata[key] = ckpt.get('config', {}).get(key)
+        if metadata[key] is None:
+            raise ValueError(f'Checkpoint is missing architecture metadata: {key}')
+    config = ckpt.get('config', {})
+    metadata['generator_arch'] = metadata.get('generator_arch', config.get('generator_arch', 'unet'))
+    for key in ('freeze_encoder', 'pretrained_encoder', 'output_init'):
+        if key not in metadata and key in config:
+            metadata[key] = config[key]
+    return metadata
+
+
 def load_generator(checkpoint: str | Path, device: str | torch.device = 'cpu'):
-    """Load only locally-produced trusted state dictionaries (never untrusted files)."""
+    """Load only trusted local snapshots; no pretrained-weight download is performed."""
     ckpt = torch.load(checkpoint, map_location='cpu', weights_only=True)
-    model = UNetGenerator(int(ckpt['base_channels']))
+    metadata = generator_metadata(ckpt)
+    model = build_generator(metadata, initialize_pretrained=False)
     model.load_state_dict(ckpt['generator'])
     model.to(device).eval()
-    return model, ckpt
+    # Never substitute best_metrics for validation of the last generator weights.
+    return model, metadata
+
+
+def initialize_generator(model: nn.Module, checkpoint: str | Path, cfg: dict) -> dict:
+    """Copy U-Net tensors; leave the new optimizer and random state untouched."""
+    if cfg['model'] != 'pix2pix':
+        raise ValueError('init_generator is restricted to the Pix2Pix warm-start experiment')
+    state = torch.load(checkpoint, map_location='cpu', weights_only=True)
+    metadata = generator_metadata(state)
+    if metadata['model'] != 'unet':
+        raise ValueError('Warm-start source must be a U-Net checkpoint')
+    if metadata['generator_arch'] != cfg.get('generator_arch', 'unet'):
+        raise ValueError('Warm-start configuration differs: generator_arch')
+    for key in ('image_size', 'base_channels'):
+        if int(metadata[key]) != int(cfg[key]):
+            raise ValueError(f'Warm-start configuration differs: {key}')
+    model.load_state_dict(state['generator'], strict=True)
+    with Path(checkpoint).open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    return {'checkpoint': str(checkpoint), 'sha256': digest,
+            'source_epoch': state['epoch'], 'kind': 'unet_generator_weights_only'}
 
 
 def load_resume_state(path: str | Path, cfg: dict, manifests: dict) -> dict:
@@ -69,12 +119,17 @@ def load_resume_state(path: str | Path, cfg: dict, manifests: dict) -> dict:
     compatible = ('model', 'image_size', 'base_channels', 'batch_size', 'seed',
                   'learning_rate', 'num_workers', 'max_train_samples',
                   'max_validation_samples', 'early_stopping_patience', 'lambda_l1',
-                  'spectral_norm', 'overfit', 'disable_dropout', 'mode')
+                  'spectral_norm', 'overfit', 'disable_dropout', 'mode', 'init_generator')
     for key in compatible:
         if cfg.get(key) != state['config'].get(key):
             raise ValueError(f'Resume configuration differs: {key}')
     for key, default in (('chroma_weight', 0.0), ('chroma_scale', 40.0)):
         if float(cfg.get(key, default)) != float(state['config'].get(key, default)):
+            raise ValueError(f'Resume configuration differs: {key}')
+    for key, default in (('generator_arch', 'unet'), ('freeze_encoder', False),
+                         ('pretrained_encoder', False), ('encoder_weights', None),
+                         ('output_init', 'default')):
+        if cfg.get(key, default) != state['config'].get(key, default):
             raise ValueError(f'Resume configuration differs: {key}')
     for key in ('checkpoint', 'last_checkpoint'):
         if Path(cfg[key]).resolve() != Path(state['config'][key]).resolve():
@@ -178,7 +233,8 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
                               shuffle=True, **kwargs)
     val_loader = DataLoader(validation, batch_size=int(cfg['batch_size']),
                             shuffle=False, **kwargs)
-    generator = UNetGenerator(int(cfg['base_channels'])).to(device)
+    generator = build_generator(
+        cfg, initialize_pretrained=not resume and not cfg.get('init_generator')).to(device)
     if overfit and cfg.get('disable_dropout', False):
         for module in generator.modules():
             if isinstance(module, nn.Dropout):
@@ -197,6 +253,7 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
     best_value, stale, best_metrics, best_epoch = float('inf'), 0, None, 0
     start_epoch = 1
     restored = None
+    initialization = getattr(generator, 'encoder_initialization', None)
     if resume:
         restored = load_resume_state(resume, cfg, manifests)
         generator.load_state_dict(restored['generator'])
@@ -206,11 +263,20 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
             disc_optimizer.load_state_dict(restored['disc_optimizer'])
         best_value, best_metrics = restored['best_value'], restored['best_metrics']
         best_epoch, stale = restored['best_epoch'], restored['stale']
+        initialization = restored.get('initialization')
         start_epoch = int(restored['epoch']) + 1
         print(f'Resuming at epoch {start_epoch}/{cfg["epochs"]}')
+    elif cfg.get('init_generator'):
+        initialization = initialize_generator(generator, cfg['init_generator'], cfg)
     summary = {}
     with mlflow.start_run(run_name=f"{cfg['model']}-{'smoke' if smoke else 'training'}") as active_run:
         mlflow.log_params({k: v for k, v in cfg.items() if v is not None and isinstance(v, (str, bool, int, float))})
+        if initialization:
+            tags = {'initialization_sha256': initialization['sha256'],
+                    'initialization_kind': initialization['kind']}
+            if 'source_epoch' in initialization:
+                tags['initialization_epoch'] = str(initialization['source_epoch'])
+            mlflow.set_tags(tags)
         mlflow.set_tags({'data': 'COCO2017', 'colorspace': 'CIELAB', 'mode': mode,
                          'model_family': cfg['model'],
                          'reconstruction_objective': (
@@ -281,6 +347,12 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
                 saved = {'generator': generator.state_dict(), 'base_channels': int(cfg['base_channels']),
                          'model': cfg['model'], 'image_size': int(cfg['image_size']),
                          'epoch': epoch, 'validation': vals}
+                saved.update(generator_arch=cfg.get('generator_arch', 'unet'),
+                             freeze_encoder=cfg.get('freeze_encoder', False),
+                             pretrained_encoder=cfg.get('pretrained_encoder', False),
+                             output_init=cfg.get('output_init', 'default'))
+                if initialization:
+                    saved['initialization'] = initialization
                 temp_path = checkpoint.with_suffix('.tmp')
                 torch.save(saved, temp_path); temp_path.replace(checkpoint)
                 if sample is not None and cfg.get('save_figures', True):
@@ -315,6 +387,7 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
                     'best_epoch': best_epoch,
                     'stale': stale,
                     'manifests': manifests,
+                    'initialization': initialization,
                 }
                 numpy_state = np.random.get_state()
                 state['rng'] = {
@@ -335,6 +408,10 @@ def train(config_path: str | Path, *, train_limit: int | None = None,
                    'selection_metric': 'validation/mae_ab', 'validation': best_metrics,
                    'n_train': len(training), 'n_validation': len(validation),
                    'mode': mode, 'device': str(device)}
+        summary['generator_arch'] = cfg.get('generator_arch', 'unet')
+        summary['output_init'] = cfg.get('output_init', 'default')
+        if initialization:
+            summary['initialization'] = initialization
         if cfg.get('last_checkpoint'):
             summary.update(last_checkpoint=cfg['last_checkpoint'], last_epoch=epoch,
                            resumed_from_run=restored['run_id'] if restored else None)

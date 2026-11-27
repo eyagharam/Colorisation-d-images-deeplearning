@@ -15,7 +15,9 @@ mlartifacts/
 /data/raw/**
 !/data/raw/**/
 !/data/raw/**/*.dvc
-/data/processed/
+/data/processed/**
+!/data/processed/**/
+!/data/processed/**/*.dvc
 /models/checkpoints/**
 !/models/checkpoints/**/
 !/models/checkpoints/**/*.dvc
@@ -30,3 +32,8 @@ mlartifacts/
 /frontend/dist/
 /reports/audit/
 /reports/monitoring/
+/.tools/
+/report/build/
+*.aux
+*.toc
+*.synctex.gz

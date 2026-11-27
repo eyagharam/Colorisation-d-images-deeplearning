@@ -4,3 +4,7 @@
 .comparison img,.comparison .before img{object-fit:contain}
 .resultActions{flex-wrap:wrap}
 .resultActions span{flex-wrap:wrap}
+.latentControls{border:1px solid #4b6380;border-radius:10px;margin-top:20px;padding:14px;font-size:13px}
+.latentControls label{display:block;margin:8px 0}.latentControls input[type=range]{width:100%}
+.sampleButton{padding:0;background:transparent;flex:0;border-radius:10px}
+.sampleButton:focus-visible,.drop:focus-visible{outline:2px solid #76baff;outline-offset:4px}

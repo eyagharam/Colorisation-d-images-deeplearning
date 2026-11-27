@@ -59,6 +59,21 @@ class UNetGenerator(nn.Module):
         return self.final(x)
 
 
+def build_generator(config, initialize_pretrained=False):
+    """Architecture factory; loading a complete checkpoint never fetches encoder weights."""
+    architecture = config.get('generator_arch', 'unet')
+    if architecture == 'unet':
+        return UNetGenerator(int(config['base_channels']))
+    if architecture == 'resnet18_unet':
+        from src.models.resnet_colorizer import ResNet18Colorizer
+        return ResNet18Colorizer(
+            base_channels=int(config['base_channels']),
+            freeze_encoder=config.get('freeze_encoder', True),
+            pretrained=initialize_pretrained and config.get('pretrained_encoder', False),
+            weights_path=config.get('encoder_weights'), output_init=config.get('output_init', 'default'))
+    raise ValueError(f'Unknown generator_arch: {architecture}')
+
+
 class PatchDiscriminator(nn.Module):
     """70x70-style conditional PatchGAN; concatenate 1 L + 2 ab channels."""
 

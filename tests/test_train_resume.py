@@ -59,9 +59,14 @@ def assert_states_equal(left, right):
         assert left == right
 
 
-@pytest.mark.parametrize('model_name,chroma_weight', [('unet', 0.0), ('pix2pix', 0.0),
-                                                    ('unet', 2.0)])
-def test_resume_matches_uninterrupted_training(tmp_path, monkeypatch, model_name, chroma_weight):
+@pytest.mark.parametrize('model_name,chroma_weight,warmstart,architecture', [
+    ('unet', 0.0, False, 'unet'), ('pix2pix', 0.0, False, 'unet'), ('unet', 2.0, False, 'unet'),
+    ('pix2pix', 0.0, True, 'unet'), ('unet', 0.0, False, 'resnet18_unet'),
+])
+def test_resume_matches_uninterrupted_training(tmp_path, monkeypatch, model_name, chroma_weight, warmstart,
+                                             architecture):
+    if architecture == 'resnet18_unet':
+        pytest.importorskip('torchvision')
     monkeypatch.chdir(tmp_path)
     tracking = LocalTracking()
     monkeypatch.setitem(sys.modules, 'mlflow', tracking)
@@ -87,6 +92,15 @@ def test_resume_matches_uninterrupted_training(tmp_path, monkeypatch, model_name
                    max_validation_samples=2, early_stopping_patience=5,
                    lambda_l1=100.0, spectral_norm=False, save_figures=False,
                    chroma_weight=chroma_weight, chroma_scale=40.0)
+        if architecture == 'resnet18_unet':
+            cfg.update(generator_arch=architecture, freeze_encoder=True, pretrained_encoder=False,
+                       output_init='neutral')
+        if warmstart:
+            from src.models.architecture import UNetGenerator
+            source = tmp_path / 'initial_unet.pt'
+            torch.save({'generator': UNetGenerator(2).state_dict(), 'model': 'unet',
+                        'base_channels': 2, 'image_size': 64, 'epoch': 7}, source)
+            cfg['init_generator'] = str(source)
 
         def configure(name, epochs):
             current = dict(cfg, epochs=epochs,
@@ -106,16 +120,29 @@ def test_resume_matches_uninterrupted_training(tmp_path, monkeypatch, model_name
         full = torch.load(full_cfg['last_checkpoint'], weights_only=True)
         split = torch.load(split_cfg['last_checkpoint'], weights_only=True)
         for key in ('generator', 'gen_optimizer', 'discriminator', 'disc_optimizer',
-                    'best_value', 'best_metrics', 'best_epoch', 'stale', 'rng'):
+                    'best_value', 'best_metrics', 'best_epoch', 'stale', 'rng', 'initialization'):
             assert_states_equal(full[key], split[key])
         assert resumed['last_epoch'] == 2
         assert resumed['resumed_from_run'] == first['run_id']
         assert any(t.get('resumed_from_epoch') == 1 for t in tracking.tags)
+        if warmstart:
+            assert resumed['initialization'] == first['initialization']
+            assert full['initialization']['source_epoch'] == 7
+            with pytest.raises(ValueError, match='init_generator'):
+                load_resume_state(split_cfg['last_checkpoint'],
+                                  dict(split_cfg, epochs=3, init_generator='other.pt'), split['manifests'])
 
         # Refuse silent overwrites, incompatible settings and changed manifests.
         with pytest.raises(FileExistsError, match='Outputs already exist'):
             train(split_path)
         extended = dict(split_cfg, epochs=3)
+        if architecture == 'resnet18_unet':
+            for key, value in [('generator_arch', 'unet'), ('freeze_encoder', False),
+                               ('pretrained_encoder', True), ('encoder_weights', 'other.pth'),
+                               ('output_init', 'default')]:
+                with pytest.raises(ValueError, match=key):
+                    load_resume_state(split_cfg['last_checkpoint'], dict(extended, **{key: value}),
+                                      split['manifests'])
         with pytest.raises(ValueError, match='batch_size'):
             load_resume_state(split_cfg['last_checkpoint'], dict(extended, batch_size=4),
                               split['manifests'])

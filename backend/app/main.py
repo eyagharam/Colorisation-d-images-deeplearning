@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 
 from PIL import Image
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -23,6 +24,8 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.colorizer = None
         app.state.load_error = None
+        app.state.latent_colorizer = None
+        app.state.latent_load_error = None
         model_path = Path(os.getenv('MODEL_PATH', 'models/export/colorizer.onnx'))
         if model_path.is_file():
             try:
@@ -30,6 +33,18 @@ def create_app() -> FastAPI:
                 app.state.colorizer = ONNXColorizer(model_path)
             except Exception as error:
                 app.state.load_error = str(error)
+                logging.getLogger(__name__).exception('Unable to load the configured primary ONNX model')
+        latent_path = os.getenv('LATENT_MODEL_PATH')
+        if latent_path:
+            try:
+                from backend.app.inference import ONNXColorizer
+                latent_model = ONNXColorizer(latent_path)
+                if latent_model.latent_dim < 1 or not latent_model.metadata.get('latent_available'):
+                    raise ValueError('Expected a verified learned latent export')
+                app.state.latent_colorizer = latent_model
+            except Exception as error:
+                app.state.latent_load_error = str(error)
+                logging.getLogger(__name__).exception('Unable to load the optional latent ONNX model')
         yield
 
     app = FastAPI(title='COCO Colorization API', version='1.0.0',
@@ -50,35 +65,47 @@ def create_app() -> FastAPI:
         ready = app.state.colorizer is not None
         return {'status': 'ok' if ready else 'model_unavailable',
                 'model_ready': ready, 'model_version': app.state.colorizer.model_version if ready else None,
-                'gpu_available': gpu}
+                'gpu_available': gpu, 'latent_available': app.state.latent_colorizer is not None}
 
     @app.get('/model/metadata', response_model=ModelMetadata)
     async def model_metadata():
         model = app.state.colorizer
         if model is None:
             raise HTTPException(status_code=503, detail='Model not loaded')
-        return {'name': 'COCO 2017 image colorizer', 'architecture': model.metadata.get('model_name', 'unknown'),
+        family = model.metadata.get('model_name', 'unknown')
+        architecture = model.metadata.get('generator_arch', 'unet')
+        return {'name': 'COCO 2017 image colorizer',
+                'architecture': family if architecture == 'unet' else f'{family}/{architecture}',
                 'image_size': model.size, 'colorspace': 'CIELAB', 'outputs': 'RGB PNG',
-                'model_ready': True, 'validation': model.metadata.get('validation', {})}
+                'model_ready': True, 'validation': model.metadata.get('validation', {}),
+                'latent_available': app.state.latent_colorizer is not None,
+                'latent_dim': app.state.latent_colorizer.latent_dim if app.state.latent_colorizer else 0}
 
-    async def _run(file: UploadFile) -> tuple[bytes, float]:
+    async def _run(file: UploadFile, latent_alpha=None):
         if file.content_type not in {'image/png', 'image/jpeg', 'image/webp', 'image/bmp'}:
             raise HTTPException(status_code=400, detail='PNG, JPEG, WEBP or BMP required')
         contents = await file.read(MAX_UPLOAD_BYTES + 1)
         if len(contents) > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail='Upload exceeds 10 MB limit')
-        model = app.state.colorizer
+        model = app.state.colorizer if latent_alpha is None else app.state.latent_colorizer
         if model is None:
             raise HTTPException(status_code=503, detail='Model not loaded')
         try:
-            return await run_in_threadpool(model.predict_bytes, contents)
+            if latent_alpha is None:
+                png, latency = await run_in_threadpool(model.predict_bytes, contents)
+            else:
+                import numpy as np
+                first = np.random.default_rng(17).standard_normal((1, model.latent_dim))
+                second = np.random.default_rng(42).standard_normal((1, model.latent_dim))
+                z = ((1 - latent_alpha) * first + latent_alpha * second).astype(np.float32)
+                png, latency = await run_in_threadpool(model.predict_bytes, contents, z=z)
+            return png, latency, model
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
     @app.post('/predict', response_model=PredictResponse)
-    async def predict(file: UploadFile = File(...)):
-        png, latency = await _run(file)
-        model = app.state.colorizer
+    async def predict(file: UploadFile = File(...), latent_alpha: float | None = Form(None, ge=0, le=1)):
+        png, latency, model = await _run(file, latent_alpha)
         with Image.open(io.BytesIO(png)) as output:
             width, height = output.size
         return {'image_png_base64': base64.b64encode(png).decode('ascii'),
@@ -86,8 +113,8 @@ def create_app() -> FastAPI:
                 'width': width, 'height': height}
 
     @app.post('/predict/visualize', responses={200: {'content': {'image/png': {}}}})
-    async def visualize(file: UploadFile = File(...)):
-        png, latency = await _run(file)
+    async def visualize(file: UploadFile = File(...), latent_alpha: float | None = Form(None, ge=0, le=1)):
+        png, latency, _ = await _run(file, latent_alpha)
         return Response(content=png, media_type='image/png',
                         headers={'X-Inference-Latency-Ms': f'{latency:.3f}'})
 

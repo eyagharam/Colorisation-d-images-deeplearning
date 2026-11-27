@@ -1,21 +1,24 @@
 stages:
   audit_train:
-    cmd: python -m src.data.audit --input-dir data/raw/coco2017/train2017 --output reports/data/train_audit.json --limit 1000
+    frozen: true
+    cmd: python -m src.data.audit --input-dir data/raw/coco2017/train2017 --decode-pixels --output reports/data/train_full_decode.json
     deps:
       - src/data/audit.py
       - data/raw/coco2017/train2017
     metrics:
-      - reports/data/train_audit.json:
+      - reports/data/train_full_decode.json:
           cache: false
   audit_test:
-    cmd: python -m src.data.audit --input-dir data/raw/coco2017/val2017 --output reports/data/test_audit.json --limit 1000
+    frozen: true
+    cmd: python -m src.data.audit --input-dir data/raw/coco2017/val2017 --decode-pixels --output reports/data/val_full_decode.json
     deps:
       - src/data/audit.py
       - data/raw/coco2017/val2017
     metrics:
-      - reports/data/test_audit.json:
+      - reports/data/val_full_decode.json:
           cache: false
   split:
+    frozen: true
     cmd: python -m src.data.splits --train-dir data/raw/coco2017/train2017 --test-dir data/raw/coco2017/val2017 --output-dir data/processed/manifests --seed 42 --val-fraction 0.10
     deps:
       - src/data/splits.py
@@ -24,6 +27,7 @@ stages:
     outs:
       - data/processed/manifests
   reference_stats:
+    frozen: true
     cmd: python -m src.data.reference_stats --sample 512
     deps:
       - src/data/reference_stats.py
@@ -33,30 +37,28 @@ stages:
       - reports/data/train_reference_stats.json:
           cache: false
   train_unet:
-    cmd: python -m src.models.train --config configs/unet.yaml
+    frozen: true
+    cmd: python -m src.models.train --config configs/unet_coco128_full.yaml
     deps:
       - src/data/dataset.py
       - src/data/color.py
       - src/models
       - src/utils
-      - configs/unet.yaml
+      - configs/unet_coco128_full.yaml
       - data/processed/manifests
-    outs:
-      - models/checkpoints/unet_best.pt
     metrics:
-      - reports/metrics/unet_validation.json:
+      - reports/metrics/unet_coco128_full.json:
           cache: false
   train_pix2pix:
-    cmd: python -m src.models.train --config configs/pix2pix.yaml
+    frozen: true
+    cmd: python -m src.models.train --config configs/pix2pix_coco128_full.yaml
     deps:
       - src/data/dataset.py
       - src/data/color.py
       - src/models
       - src/utils
-      - configs/pix2pix.yaml
+      - configs/pix2pix_coco128_full.yaml
       - data/processed/manifests
-    outs:
-      - models/checkpoints/pix2pix_best.pt
     metrics:
-      - reports/metrics/pix2pix_validation.json:
+      - reports/metrics/pix2pix_coco128_full.json:
           cache: false

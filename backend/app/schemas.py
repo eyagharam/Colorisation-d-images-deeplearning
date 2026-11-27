@@ -7,6 +7,7 @@ class HealthResponse(BaseModel):
     model_ready: bool
     model_version: str | None = None
     gpu_available: bool = False
+    latent_available: bool = False
 
 
 class ModelMetadata(BaseModel):
@@ -17,6 +18,8 @@ class ModelMetadata(BaseModel):
     outputs: str
     model_ready: bool
     validation: dict = Field(default_factory=dict)
+    latent_available: bool = False
+    latent_dim: int = Field(default=0, ge=0)
 
 
 class PredictResponse(BaseModel):

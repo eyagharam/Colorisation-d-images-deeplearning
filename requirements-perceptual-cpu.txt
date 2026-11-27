@@ -1,0 +1,7 @@
+# Optional snapshot for this project's existing PyTorch 2.7 CPU environment.
+# This is not the complete application environment.
+--extra-index-url https://download.pytorch.org/whl/cpu
+# Installed distribution metadata is 2.7.0; runtime reports 2.7.0+cpu.
+torch==2.7.0
+torchvision==0.22.0+cpu
+lpips==0.1.4

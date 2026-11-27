@@ -2,6 +2,7 @@
 from __future__ import annotations
 import io
 import json
+import os
 import time
 from pathlib import Path
 
@@ -27,15 +28,23 @@ class ONNXColorizer:
     def __init__(self, model_path: str | Path = 'models/export/colorizer.onnx'):
         import onnxruntime as ort
         self.model_path = Path(model_path)
-        self.session = ort.InferenceSession(str(self.model_path), providers=['CPUExecutionProvider'])
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = max(1, int(os.getenv('ONNX_NUM_THREADS', '1')))
+        options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(str(self.model_path), sess_options=options,
+                                           providers=['CPUExecutionProvider'])
         metadata = self.model_path.parent / 'metadata.json'
         if not metadata.exists():
             raise FileNotFoundError(f'Missing ONNX metadata: {metadata}')
         self.metadata = json.loads(metadata.read_text(encoding='utf-8'))
         self.size = int(self.metadata['image_size'])
         self.model_version = self.metadata.get('model_version', self.model_path.name)
+        names = {item.name for item in self.session.get_inputs()}
+        self.latent_dim = int(self.metadata.get('latent_dim', 0))
+        if ('z' in names) != (self.latent_dim > 0):
+            raise ValueError('Latent metadata differs from ONNX input contract')
 
-    def predict_bytes(self, raw: bytes) -> tuple[bytes, float]:
+    def predict_bytes(self, raw: bytes, *, z=None) -> tuple[bytes, float]:
         if not raw:
             raise ValueError('Image file is empty')
         try:
@@ -54,7 +63,16 @@ class ONNXColorizer:
         small_gray = gray.resize((self.size, self.size), Image.Resampling.BICUBIC)
         l = _normalized_lightness(small_gray)
         start = time.perf_counter()
-        predicted = self.session.run(None, {'L': l[None]})[0][0]
+        inputs = {'L': l[None]}
+        dim = getattr(self, 'latent_dim', 0)
+        if dim:
+            z = np.zeros((1, dim), dtype=np.float32) if z is None else np.asarray(z, dtype=np.float32)
+            if z.shape != (1, dim) or not np.isfinite(z).all():
+                raise ValueError('Invalid latent vector')
+            inputs['z'] = z
+        elif z is not None:
+            raise ValueError('This model has no learned latent input')
+        predicted = self.session.run(None, inputs)[0][0]
         latency_ms = (time.perf_counter() - start) * 1000
         # Interpolate chroma as float planes, retaining the original high-resolution L.
         ab = np.stack([

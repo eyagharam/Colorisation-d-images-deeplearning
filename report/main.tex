@@ -1,0 +1,238 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\usepackage{amsmath,amssymb,booktabs,hyperref,longtable,graphicx}
+\emergencystretch=2em
+\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=black}
+\setlength{\parskip}{0.6em}
+\setlength{\parindent}{0pt}
+\title{Colorisation automatique d'images noir et blanc\\
+\large U-Net, Pix2Pix et cycle MLOps sur COCO 2017}
+\author{Jihed Zouaghi \and Gharam Eya}
+\date{Projet Deep Learning Avancé 2026--2027\\État technique du 27 novembre 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Ce rapport décrit les modèles effectivement entraînés, leurs limites et leur
+intégration dans une application FastAPI/React. La baseline U-Net et Pix2Pix
+ont parcouru la partition complète d'apprentissage à une résolution de 128 pixels.
+Le rendu reste désaturé. Un pilote à encodeur ResNet18 préentraîné et gelé
+améliore les mesures perceptuelles sur validation ; son entraînement complet
+est terminé. Les mesures filtrées sont ajoutées selon les preuves disponibles.
+Les tableaux sont produits depuis les rapports locaux, sans
+remplacer une valeur absente par une estimation. Ce document constitue un
+rapport d'avancement tant que les expériences et la recette ne sont pas terminées.
+\end{abstract}
+\tableofcontents
+\newpage
+\section{Problématique et périmètre}
+Le cadrage fourni~\cite{cadrage} et le guide du module~\cite{guide} fixent le périmètre.
+L'objectif est d'estimer les couleurs plausibles d'une photographie à partir
+de sa luminance. Plusieurs solutions peuvent être compatibles avec une même
+entrée. Il n'est donc pas possible de garantir la restitution des couleurs
+historiques exactes. Le cadrage demande une comparaison U-Net/Pix2Pix,
+des mesures PSNR, SSIM, LPIPS, DeltaE et FID, puis une application reproductible.
+Le guide du module demande aussi une stabilisation GAN et une interpolation
+latente interactive. Le générateur actuellement servi est déterministe.
+Une extension CVAE résiduelle séparée est implémentée avec un entraînement
+et un export dédiés ; ses résultats réels sont nécessaires pour valider
+l'interpolation. Un curseur de saturation ou le comparateur avant/après
+ne sont pas présentés comme un espace latent.
+
+\section{Données, séparation et prétraitement}
+COCO 2017~\cite{coco} fournit 118\,287 fichiers train et 5\,000 fichiers val dans notre audit.
+La partition train est divisée, avec seed 42, en 106\,458 images d'apprentissage
+et 11\,829 images de validation interne. Les 5\,000 images officielles val2017
+constituent le test réservé. Les masques et annotations d'objets ne servent pas
+de cibles : les paires sont générées à partir de l'image couleur.
+Le décodage complet a trouvé zéro fichier invalide. Un fichier train est
+encodé en PNG malgré le corpus principalement JPEG ; l'audit de contenu
+doit identifier son chemin sans modifier l'original.
+
+Les paires sont construites après le split. Un recadrage central partagé
+produit une image RGB de 128 par 128 pixels. La conversion Lab donne
+\(L_n=L^*/50-1\) et \((a_n,b_n)=(a^*,b^*)/128\).
+L'augmentation de symétrie horizontale est limitée à l'apprentissage.
+Les identifiants et chemins sont disjoints ; l'audit supplémentaire distingue
+les doublons binaires, les images RGB décodées identiques et les candidats
+proches par dHash. Aucun candidat proche n'est automatiquement exclu.
+
+\section{Architectures et optimisation}
+\subsection{Baseline U-Net}
+Le générateur encode la luminance puis reconstruit les deux canaux chromatiques
+avec des connexions de saut, d'après le principe U-Net~\cite{unet}.
+La perte principale est la moyenne des valeurs absolues :
+\[\mathcal L_{L1}=\mathbb E\big[\lVert G(L)-ab\rVert_1\big].\]
+La baseline CPU utilise une largeur de base de 16 et un batch de deux.
+Un test de mémorisation sur huit images a validé la capacité d'apprentissage
+du pipeline ; ses scores ne mesurent pas la généralisation.
+
+\subsection{Pix2Pix / PatchGAN}
+Le discriminateur reçoit la concaténation \([L,ab]\) et prédit une grille de
+scores locaux. La fonction objectif combine l'adversarial et
+\(100\mathcal L_{L1}\), selon l'approche conditionnelle Pix2Pix~\cite{pix2pix}.
+Un pilote apparié avec normalisation spectrale a été exécuté pour étudier
+la stabilisation ; son gain sur ce pilote ne prouve pas un bénéfice général.
+Les expériences full actuelles ne démontrent pas la supériorité de Pix2Pix.
+Le pilote warm-start depuis l'U-Net a aussi dégradé les mesures ; ce résultat
+négatif est conservé, sans sélectionner uniquement les expériences favorables.
+
+\subsection{U-Net avec encodeur ResNet18}
+L'encodeur ResNet18~\cite{resnet} est initialisé par les poids ImageNet officiels,
+contrôlés par SHA256, puis gelé, y compris ses statistiques BatchNorm.
+La luminance Lab est reconvertie en gris sRGB, répétée sur trois canaux et
+normalisée avec les statistiques ImageNet. Un décodeur U-Net apprend les
+canaux chromatiques. L'initialisation neutre de la dernière convolution
+produit initialement du gris ; elle ne constitue pas une bonne colorisation.
+Les premiers benchmarks à tête aléatoire étaient mauvais. Le contrôle
+aléatoire et le préentraîné ont ensuite utilisé la même tête neutre.
+Le pilote préentraîné a été exécuté sur 8\,192 images pendant cinq époques,
+avec sélection de l'époque 4 sur 512 images. Le contrôle aléatoire de cinq
+époques est également terminé. Les comparaisons appariées sont présentées
+dans les preuves ; elles portent sur une seule seed et le split historique.
+
+\section{Protocole d'évaluation}
+Les mesures image-à-image PSNR, SSIM et DeltaE00 sont calculées sur les mêmes
+géométries. La MAE des canaux normalisés sert à sélectionner les checkpoints.
+LPIPS-SqueezeNet v0.1 compare les sorties RGB dans l'intervalle [-1,1], avec
+les poids préentraînés locaux~\cite{lpips}. Les scores de backbones distincts
+ne sont pas mélangés. Le chroma moyen est une description de saturation,
+pas une mesure de fidélité : amplifier des couleurs fausses ne les corrige pas.
+
+Le FID~\cite{fid} utilise les caractéristiques pool3 de dimension 2048 de
+l'Inception compatible torch-fidelity, les mêmes références et les mêmes
+images pour chaque modèle. Le calcul interne initial porte sur 2\,048 images,
+ce qui induit un biais d'échantillonnage ; il n'est pas comparable à un
+score publié sur un autre dataset ou une autre résolution. Les valeurs
+seront ajoutées uniquement après la fin du calcul.
+L'Inception Score est calculé sur les mêmes sorties à partir des logits
+1008 classes du même extracteur, avec dix sous-groupes. La diversité des
+classes ImageNet ne mesure pas la justesse des couleurs d'une scène donnée.
+
+La sélection finale est figée sur validation avant l'évaluation du test.
+Le candidat ResNet18 doit améliorer à la fois la MAE sur validation complète
+et LPIPS sur le tirage commun de 512 images face à l'U-Net full.
+La recherche d'hyperparamètres n'utilise pas les scores du test.
+
+\subsection{Extension latente expérimentale}
+Une CVAE apprend un résidu chromatique borné au-dessus d'une base gelée.
+Le posterior \(q(z\mid L,ab,G(L))\) fournit moyenne et variance d'un latent
+gaussien de dimension huit. La reparamétrisation permet d'optimiser
+\(\mathcal L_{L1}+0{,}001\,D_{KL}(q\Vert\mathcal N(0,I))\).
+Le décodeur reçoit \(L,G(L),z\) à basse résolution ; il prédit un résidu
+chromatique spatial, sans simple multiplication de saturation.
+L'inférence interpole deux vecteurs de seeds fixes 17 et 42.
+L'interface reste désactivée tant qu'un export entraîné n'est pas disponible.
+L'export est refusé si les poids du module n'ont pas changé ou si la variation
+entre deux échantillons latents est négligeable. Ces contrôles ne prouvent
+pas une diversité sémantique satisfaisante ; la recette visuelle reste nécessaire.
+Le protocole fixe cinq époques sur 8\,192 images, avec base figée.
+
+\clearpage
+\section{Résultats et preuves locales}
+\IfFileExists{quality.png}{\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{quality.png}
+\caption{Comparaison sur les mêmes 512 images internes. Le chroma décrit la saturation, pas la justesse des couleurs.}\end{figure}}{}
+\IfFileExists{pilot_learning.png}{\begin{figure}[ht]\centering\includegraphics[width=0.85\linewidth]{pilot_learning.png}
+\caption{Historique MLflow ResNet18, variante indiquée dans l'axe. Les populations train et validation diffèrent.}\end{figure}}{}
+\input{facts.tex}
+
+\section{Analyse qualitative et limites}
+Le pilote ResNet18 restitue davantage de bleu dans certains ciels et de jaune
+sur les fruits. Plusieurs scènes restent beige/brun ; des vêtements, colliers
+rouges et façades ne retrouvent pas les couleurs de référence. Les photographies
+argentiques de paysages soumises par l'utilisateur diffèrent de COCO en termes
+de contenu et de contraste, et ont donné des résultats insuffisants.
+Une qualité professionnelle générale n'est donc pas revendiquée.
+La littérature sur la colorisation traite explicitement l'ambiguïté et
+le déséquilibre des couleurs~\cite{colorful}. Notre régression L1 reste une
+limite possible ; les seules observations ne prouvent pas une cause unique.
+
+\section{Architecture applicative et MLOps}
+PyTorch sert à l'apprentissage, ONNX Runtime à l'inférence CPU.
+L'export vérifie cinq sondes de parité et conserve les empreintes du checkpoint,
+du rapport de validation et des fichiers ONNX, y compris les poids externes.
+FastAPI expose \texttt{/health}, \texttt{/model/metadata}, \texttt{/predict}
+et \texttt{/predict/visualize}. Les uploads sont limités à 10 Mo et huit
+millions de pixels décodés. Les dimensions et l'orientation sont préservées ;
+seule l'entrée du réseau est redimensionnée. La luminance originale est
+réutilisée lors de la reconstruction RGB et les canaux chromatiques interpolés.
+
+React fournit upload, galerie, webcam, comparaison avant/après, téléchargement
+et latences. La latence serveur couvre l'appel ONNX ; la latence client inclut
+le transfert et la réception du PNG. Le benchmark mémoire utilise le RSS du
+processus, distinct de la taille des poids ou de la mémoire GPU.
+Les photographies ne sont pas conservées par le service ; le monitoring
+enregistre des indicateurs agrégés sans contenu d'image.
+
+DVC suit les deux dossiers COCO et les modèles par de petits pointeurs Git.
+Le cache est situé sur F:. Les étapes historiques sont gelées pour qu'un
+\texttt{dvc repro} ne relance pas l'apprentissage ni les splits.
+Le cache ne remplace pas une sauvegarde indépendante ; une destination distante
+pour le dataset reste à fournir. MLflow conserve paramètres, métriques et
+artefacts. Le Registry utilise un alias candidat ; la publication ONNX est
+distincte des runs d'apprentissage et n'affirme pas une aptitude en production.
+
+Les Dockerfiles backend et frontend sont multi-stage. Le modèle est monté
+en lecture seule, le backend s'exécute sans privilège root et le frontend
+attend la santé du modèle. Le service MLflow Compose optionnel utilise une
+base isolée, qui ne représente pas automatiquement l'historique Windows local.
+GitHub Actions couvre lint, tests, validation structurelle des notebooks,
+build React et builds Docker. La présence des workflows ne prouve pas leur
+succès distant après les dernières modifications non poussées.
+
+\section{Reproductibilité, recette et travail restant}
+Le dépôt conserve configurations, commandes, empreintes et états d'exécution.
+L'environnement Windows actuel hérite toutefois de paquets globaux : les
+snapshots de dépendances CPU et la CI propre doivent servir à vérifier la
+reconstruction. Aucun dataset ni gros checkpoint n'est ajouté à Git.
+Les 12 notebooks pédagogiques, plus le notebook de diagnostic, sont validés
+structurellement ; ils ne sont pas tous réexécutés pendant cette finalisation.
+
+Le superviseur séquentiel attend la fin du full, audite les doublons, évalue,
+exporte, versionne et enregistre un nouveau candidat. Les tâches lourdes
+ne sont pas exécutées en parallèle, afin de protéger les 8 Go de RAM.
+Un échec est enregistré et empêche de déclarer les étapes suivantes achevées.
+Le test est bloqué si des doublons exacts inter-partitions sont détectés.
+
+Les validations et tests filtrés, FID/IS, deux ablations pilotes et l'extension
+latente apprise sont maintenant terminés. Le filtrage a posteriori et la portée
+limitée de la recherche de doublons restent explicités : il ne faut pas annoncer
+une garantie générale d'absence de fuite. La sauvegarde DVC des données et
+modèles est terminée sur F:, ainsi que la copie du tracking incluant l'évaluation
+filtrée. Cette sauvegarde sur le même ordinateur ne constitue pas une copie
+hors site. Onze contrôles HTTP et navigateur ont réussi avec les vrais modèles.
+La webcam physique, l'acceptation visuelle humaine et l'exécution CI distante
+restent à vérifier. Le runtime Docker est décrit uniquement par son statut
+effectivement sauvegardé ; une RAM insuffisante n'est pas un succès de recette.
+
+\section{Soutenance technique sans slides}
+La démonstration dure 15 à 20 minutes : cinq minutes d'upload/webcam et
+comparaison avec latences, cinq minutes de navigation MLflow/DVC/CI,
+puis cinq à dix minutes de revue de code et de discussion des erreurs.
+Une image réussie et une image difficile doivent être montrées. Les membres
+doivent expliquer le split, Lab, L1, PatchGAN, les métriques, la parité ONNX,
+le contrat API et les limites de la colorisation ambiguë.
+
+\begin{thebibliography}{99}
+\bibitem{guide} Haythem Ghazouani, Guide du projet de module Deep Learning Avancé,
+année 2026--2027, 11 pages, document pédagogique fourni, p. 3, 6--7 et 10--11.
+\bibitem{cadrage} Jihed Zouaghi et Gharam Eya, Compte rendu de cadrage :
+Colorisation automatique d'images noir et blanc, 13 octobre 2026, 5 pages, document fourni.
+\bibitem{coco} Lin et al., Microsoft COCO: Common Objects in Context, 2014.
+\url{https://arxiv.org/abs/1405.0312}
+\bibitem{unet} Ronneberger, Fischer et Brox, U-Net, 2015.
+\url{https://arxiv.org/abs/1505.04597}
+\bibitem{pix2pix} Isola et al., Image-to-Image Translation with Conditional Adversarial Networks, 2016/2017.
+\url{https://arxiv.org/abs/1611.07004}
+\bibitem{resnet} He et al., Deep Residual Learning for Image Recognition, 2015/2016.
+\url{https://arxiv.org/abs/1512.03385}
+\bibitem{lpips} Zhang et al., The Unreasonable Effectiveness of Deep Features as a Perceptual Metric, 2018.
+\url{https://arxiv.org/abs/1801.03924}
+\bibitem{fid} Heusel et al., GANs Trained by a Two Time-Scale Update Rule Converge to a Local Nash Equilibrium, 2017.
+\url{https://arxiv.org/abs/1706.08500}
+\bibitem{colorful} Zhang, Isola et Efros, Colorful Image Colorization, 2016.
+\url{https://arxiv.org/abs/1603.08511}
+\end{thebibliography}
+\end{document}

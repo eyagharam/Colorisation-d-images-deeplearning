@@ -1,0 +1,106 @@
+{
+  "reviewer": "assistant visual inspection of all four audit contact sheets; not user sign-off",
+  "audit_sha256": "9beb4da74eba4b2d167e7ba64f624820dc046eb7356b615e402417cae5e33128",
+  "policy": "Retain training; exclude lower-priority evaluation member of confirmed same-scene pairs; retain false positive",
+  "decisions": [
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000410810.jpg",
+      "left_split": "train",
+      "right": "data\\raw\\coco2017\\train2017\\000000373251.jpg",
+      "right_split": "validation",
+      "kind": "exact",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Exact same decoded image and identical binary content"
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000444082.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000346591.jpg",
+      "right_split": "train",
+      "hamming": 0,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same brick building and stacked suitcases"
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000323958.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000081885.jpg",
+      "right_split": "train",
+      "hamming": 1,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same ceremony and group handshake, minor frame/compression differences"
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000004259.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000447941.jpg",
+      "right_split": "train",
+      "hamming": 0,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same cake-cutting scene"
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000161312.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000202500.jpg",
+      "right_split": "train",
+      "hamming": 1,
+      "kind": "near",
+      "decision": "distinct_images",
+      "reason": "Different landscapes: rocky lakeshore versus green pasture; dHash collision"
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000110596.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000200149.jpg",
+      "right_split": "train",
+      "hamming": 0,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same wedding photograph in grayscale versus color"
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000471884.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000525189.jpg",
+      "right_split": "train",
+      "hamming": 1,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same corridor and wall clock, tonal differences"
+    },
+    {
+      "left": "data\\raw\\coco2017\\val2017\\000000140556.jpg",
+      "left_split": "test",
+      "right": "data\\raw\\coco2017\\train2017\\000000080010.jpg",
+      "right_split": "train",
+      "hamming": 0,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same road-workers scene across train and test"
+    },
+    {
+      "left": "data\\raw\\coco2017\\val2017\\000000423123.jpg",
+      "left_split": "test",
+      "right": "data\\raw\\coco2017\\train2017\\000000334631.jpg",
+      "right_split": "train",
+      "hamming": 1,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same indoor medical scene across train and test"
+    },
+    {
+      "left": "data\\raw\\coco2017\\val2017\\000000465129.jpg",
+      "left_split": "test",
+      "right": "data\\raw\\coco2017\\train2017\\000000535889.jpg",
+      "right_split": "validation",
+      "hamming": 0,
+      "kind": "near",
+      "decision": "duplicate_or_same_scene",
+      "reason": "Same kitchen photograph across validation and test"
+    }
+  ]
+}

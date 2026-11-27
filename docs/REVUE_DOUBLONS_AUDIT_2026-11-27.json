@@ -1,0 +1,114 @@
+{
+  "counts": {
+    "train": 106458,
+    "validation": 11829,
+    "test": 5000
+  },
+  "manifest_sha256": {
+    "train": "661b2aed012b12badd31e0606edb4f327738994a58fde566ce88d53fa7b5dd4b",
+    "validation": "5df7cb2c4c4a9ca18ad476ae5427132e370d7f993f675bddf873a6f2f52fca62",
+    "test": "1f774d89a5c6f6d96c7b9e98c2597651e83c498c102511caeb4d40d80ca7e642"
+  },
+  "errors": [],
+  "cross_split_exact": {
+    "binary": [
+      [
+        {
+          "path": "data\\raw\\coco2017\\train2017\\000000410810.jpg",
+          "split": "train"
+        },
+        {
+          "path": "data\\raw\\coco2017\\train2017\\000000373251.jpg",
+          "split": "validation"
+        }
+      ]
+    ],
+    "decoded_rgb": [
+      [
+        {
+          "path": "data\\raw\\coco2017\\train2017\\000000410810.jpg",
+          "split": "train"
+        },
+        {
+          "path": "data\\raw\\coco2017\\train2017\\000000373251.jpg",
+          "split": "validation"
+        }
+      ]
+    ]
+  },
+  "near_candidate_count": 9,
+  "near_candidates_first_1000": [
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000444082.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000346591.jpg",
+      "right_split": "train",
+      "hamming": 0
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000323958.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000081885.jpg",
+      "right_split": "train",
+      "hamming": 1
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000004259.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000447941.jpg",
+      "right_split": "train",
+      "hamming": 0
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000161312.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000202500.jpg",
+      "right_split": "train",
+      "hamming": 1
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000110596.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000200149.jpg",
+      "right_split": "train",
+      "hamming": 0
+    },
+    {
+      "left": "data\\raw\\coco2017\\train2017\\000000471884.jpg",
+      "left_split": "validation",
+      "right": "data\\raw\\coco2017\\train2017\\000000525189.jpg",
+      "right_split": "train",
+      "hamming": 1
+    },
+    {
+      "left": "data\\raw\\coco2017\\val2017\\000000140556.jpg",
+      "left_split": "test",
+      "right": "data\\raw\\coco2017\\train2017\\000000080010.jpg",
+      "right_split": "train",
+      "hamming": 0
+    },
+    {
+      "left": "data\\raw\\coco2017\\val2017\\000000423123.jpg",
+      "left_split": "test",
+      "right": "data\\raw\\coco2017\\train2017\\000000334631.jpg",
+      "right_split": "train",
+      "hamming": 1
+    },
+    {
+      "left": "data\\raw\\coco2017\\val2017\\000000465129.jpg",
+      "left_split": "test",
+      "right": "data\\raw\\coco2017\\train2017\\000000535889.jpg",
+      "right_split": "validation",
+      "hamming": 0
+    }
+  ],
+  "non_jpeg": [
+    {
+      "path": "data\\raw\\coco2017\\train2017\\000000320612.jpg",
+      "split": "train",
+      "format": "PNG"
+    }
+  ],
+  "policy": "No exclusions or split changes. Exact and near candidates require review.",
+  "limitations": "dHash radius 1 only; false positives possible, not exhaustive similarity search."
+}

@@ -12,3 +12,8 @@ notebooks
 frontend/node_modules
 frontend/dist
 __pycache__
+.tools
+.dvc
+.env
+models
+report

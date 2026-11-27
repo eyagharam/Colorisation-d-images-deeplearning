@@ -4,11 +4,13 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
-      MODEL_PATH: models/export/colorizer.onnx
+      MODEL_PATH: /app/models/export/${COLORIZER_EXPORT:-reviewed_selected_20261127}/colorizer.onnx
+      LATENT_MODEL_PATH: ${LATENT_MODEL_PATH:-}
     ports:
-      - '8000:8000'
+      - '127.0.0.1:8000:8000'
     volumes:
       - ./models/export:/app/models/export:ro
+    init: true
   frontend:
     build:
       context: .
@@ -16,14 +18,20 @@ services:
       args:
         VITE_API_URL: http://localhost:8000
     ports:
-      - '3000:80'
+      - '127.0.0.1:3000:80'
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
   mlflow:
-    image: python:3.11-slim
+    profiles: [tracking]
+    build:
+      context: .
+      dockerfile: mlflow/Dockerfile
     working_dir: /tracking
-    command: sh -c 'pip install --no-cache-dir "mlflow>=3.7,<5" && mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root /tracking/mlartifacts --host 0.0.0.0 --port 5000'
+    command: mlflow server --backend-store-uri sqlite:////tracking/mlflow.db --host 0.0.0.0 --port 5000 --workers 1 --allowed-hosts localhost:*,127.0.0.1:* --cors-allowed-origins http://localhost:5000,http://127.0.0.1:5000
     volumes:
-      - ./:/tracking
+      - mlflow_tracking:/tracking
     ports:
-      - '5000:5000'
+      - '127.0.0.1:5000:5000'
+volumes:
+  mlflow_tracking:

@@ -46,3 +46,43 @@ Consulter **MODE_D_EMPLOI.md** pour les instructions complètes, adaptées à Wi
 [réparation API et démarrage du modèle COCO entraîné](docs/REPRISE_API_2026-11-26.md).
 Le [rendu pleine image](docs/RENDU_IMAGE_ENTIERE.md) conserve maintenant le cadrage
 et les dimensions des photos ; la désaturation du modèle reste à améliorer.
+Le [candidat MLflow Registry](docs/MLFLOW_REGISTRY_CANDIDAT.md) est enregistré
+sous `coco-colorizer-unet`, version 1, alias `candidate` (non promu en production).
+La [comparaison qualitative et perceptuelle](docs/QUALITE_VALIDATION_ET_PROCHAINE_EXPERIENCE.md)
+sur 64 images et l'essai Pix2Pix initialisé depuis l'U-Net sont documentés séparément.
+Après le pilote sans gain, le [prototype ResNet18 à encodeur gelé](docs/EXPERIENCE_RESNET18_ENCODEUR_GELE.md)
+a terminé son pilote, avec un gain confirmé sur 512 images internes.
+
+## Finalisation en cours
+
+Le [plan de finalisation autorisé](docs/FINALISATION_AUTOMATISEE.md) distingue
+les résultats obtenus des tâches en attente. Le full ResNet18 CPU, les trois
+tests filtrés, FID/IS filtrés et sauvegardes locales sont terminés. La recette
+locale a réussi ; la recette Docker est suivie dans `scripts/status_project.py`
+et la webcam physique doit être vérifiée. **Ne pas relancer un entraînement**.
+Consulter le [bilan des résultats filtrés](docs/RESULTATS_FILTRES_2026-11-27.md)
+et la [trame de démonstration sans slides](docs/DEMONSTRATION_15_20_MIN.md).
+
+```powershell
+& .\.venv\Scripts\python.exe -X utf8 scripts/status_project.py
+```
+
+Le rapport LaTeX se trouve dans `report/main.tex`, sa compilation dans
+`report/build/main.pdf`, également copié dans `rapport_technique.pdf` à la racine.
+Pour le régénérer depuis les preuves locales :
+`python scripts/build_report.py` (Tectonic requis, version portable sous `.tools`).
+
+Après restauration DVC des modèles et disponibilité du moteur Docker :
+`docker compose up --build`. Interface : `http://localhost:3000`, Swagger :
+`http://localhost:8000/docs`. Le profil `tracking` crée une base MLflow Docker
+isolée ; utiliser `scripts/serve_mlflow.py` pour l'historique Windows existant.
+Compose utilise par défaut l'export ResNet18 sélectionné
+`reviewed_selected_20261127` ; `COLORIZER_EXPORT` permet un autre export explicite.
+
+Les variantes apprises exigent l'export CVAE optionnel et `LATENT_MODEL_PATH`.
+Leur curseur reste masqué si ce modèle n'est pas disponible. L'interpolation
+est expérimentale ; elle ne garantit pas les couleurs historiques.
+
+La [recette HTTP et navigateur locale](docs/RECETTE_LIVRAISON_2026-11-27.md)
+comporte 11 contrôles réussis avec le vrai modèle sélectionné. Elle ne remplace
+pas la recette Docker ni le test d'une webcam physique.

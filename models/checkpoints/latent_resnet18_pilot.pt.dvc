@@ -1,0 +1,5 @@
+outs:
+- md5: d6c05b76b0d0057331a26ef249485a75
+  size: 51181203
+  hash: md5
+  path: latent_resnet18_pilot.pt

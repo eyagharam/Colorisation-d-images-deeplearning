@@ -119,7 +119,7 @@ Commits conventionnels et Pull Requests après tests automatisés.
 L'entraînement écrit dans `sqlite:///mlflow.db` ; visualiser :
 
 ```powershell
-mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root ./mlartifacts --host 127.0.0.1 --port 5000
+python scripts/serve_mlflow.py
 ```
 
 Interface : http://127.0.0.1:5000. Tracer hyperparamètres, courbes par époque,
@@ -191,10 +191,19 @@ python -m src.models.evaluate --checkpoint models/checkpoints/pix2pix_best.pt --
 # Après choix définitif, évaluer UNE SEULE FOIS sur test (avec métriques avancées si installé)
 python -m src.models.evaluate --checkpoint models/checkpoints/pix2pix_best.pt --split test
 python -m src.models.export_onnx --checkpoint models/checkpoints/pix2pix_best.pt --output models/export/colorizer.onnx
-python -m src.ops.register --checkpoint models/checkpoints/pix2pix_best.pt
 ```
 
 **Le modèle à tester/exporter est celui sélectionné sur validation, pas nécessairement Pix2Pix.**
+La publication du candidat actuel se fait avec ses preuves complètes :
+
+```powershell
+python -m src.ops.register --checkpoint models/checkpoints/unet_coco128_full_best.pt --onnx models/export/unet_coco128_epoch7/colorizer.onnx --validation-report reports/metrics/unet_coco128_full_validation_complete.json --training-report reports/metrics/unet_coco128_full.json
+```
+
+Cette commande enregistre l'ONNX sous `coco-colorizer-unet`, alias `candidate`,
+et vérifie son rechargement. Elle ne promeut pas le modèle en production.
+Une répétition avec les mêmes preuves réutilise la version existante ; un
+candidat différent déjà affecté à cet alias n'est pas remplacé automatiquement.
 LPIPS et FID nécessitent des packages/poids optionnels, installables par
 `python -m pip install -r requirements-metrics.txt`. Un FID sur peu d'images est instable.
 

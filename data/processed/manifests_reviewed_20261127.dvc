@@ -1,0 +1,6 @@
+outs:
+- md5: 2a3e42bce414aa17da2a8e0e299ab733.dir
+  size: 5663038
+  nfiles: 5
+  hash: md5
+  path: manifests_reviewed_20261127

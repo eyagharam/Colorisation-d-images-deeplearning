@@ -1,0 +1,29 @@
+# CPU timing probe: pretrained encoder is frozen, only the decoder learns.
+# First prepare official ImageNet weights with src.ops.encoder_weights --download.
+experiment: colorization_unet_resnet18_frozen_benchmark
+mode: benchmark
+model: unet
+generator_arch: resnet18_unet
+pretrained_encoder: true
+freeze_encoder: true
+encoder_weights: F:/Colorisation_COCO/torch-cache/hub/checkpoints/resnet18-f37072fd.pth
+seed: 42
+image_size: 128
+base_channels: 16
+batch_size: 2
+epochs: 1
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: 512
+max_validation_samples: 64
+early_stopping_patience: 3
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/unet_resnet18_frozen_benchmark_best.pt
+last_checkpoint: models/checkpoints/unet_resnet18_frozen_benchmark_last.pt
+report: reports/metrics/unet_resnet18_frozen_benchmark.json
+lambda_l1: 100.0
+spectral_norm: false
+overfit: false
+disable_dropout: false
+save_figures: false
+chroma_weight: 0.0

@@ -1,0 +1,6 @@
+outs:
+- md5: f42d4960e64b15d9881ff9068ba326f8.dir
+  size: 51112373
+  nfiles: 3
+  hash: md5
+  path: unet_resnet18_coco128_epoch4

@@ -1,0 +1,22 @@
+{
+  "observed_utc": "2026-11-27T12:30:59.557Z",
+  "base": "http://127.0.0.1:5002/",
+  "checks": {
+    "static_assets_and_mime": "passed",
+    "finished_reviewed_run_and_metrics": "passed",
+    "registered_resnet18": "passed"
+  },
+  "assets": [
+    {
+      "path": "/static-files/static/js/main.49592295.js",
+      "content_type": "text/javascript; charset=utf-8"
+    },
+    {
+      "path": "/static-files/static/css/main.e1790ccd.css",
+      "content_type": "text/css; charset=utf-8"
+    }
+  ],
+  "run_id": "149112e442bb4d7b9760e7db137684a6",
+  "registry_name": "coco-colorizer-resnet18",
+  "status": "passed"
+}

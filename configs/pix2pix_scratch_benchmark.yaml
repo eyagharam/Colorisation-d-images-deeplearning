@@ -1,0 +1,24 @@
+# Matched random-initialization control for pix2pix_warmstart_benchmark.yaml.
+experiment: colorization_pix2pix_scratch_benchmark
+mode: benchmark
+model: pix2pix
+seed: 42
+image_size: 128
+base_channels: 16
+batch_size: 2
+epochs: 1
+learning_rate: 0.0002
+num_workers: 0
+max_train_samples: 512
+max_validation_samples: 64
+early_stopping_patience: 5
+mlflow_uri: sqlite:///mlflow.db
+checkpoint: models/checkpoints/pix2pix_scratch_benchmark_best.pt
+last_checkpoint: models/checkpoints/pix2pix_scratch_benchmark_last.pt
+report: reports/metrics/pix2pix_scratch_benchmark.json
+lambda_l1: 100.0
+spectral_norm: false
+overfit: false
+disable_dropout: false
+save_figures: false
+chroma_weight: 0.0
