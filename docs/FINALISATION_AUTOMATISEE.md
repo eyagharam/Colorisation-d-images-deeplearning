@@ -1,5 +1,11 @@
 # Finalisation autorisée — 26 novembre 2026
 
+**Bilan du 27 novembre :** les entraînements, évaluations filtrées, sauvegardes
+et recettes Docker sont terminés. L'état vérifié et les preuves sont dans
+[RECETTE_LIVRAISON_2026-11-27.md](RECETTE_LIVRAISON_2026-11-27.md).
+Le plan ci-dessous décrit la chronologie ; il ne faut pas relancer ses étapes
+déjà terminées. Restent les vérifications humaines et la publication après validation.
+
 Le full ResNet18 est réellement lancé, pas terminé. Le superviseur attend sa
 fin avant tout autre calcul lourd de modèles. L'audit de contenu en lecture
 seule, sans PyTorch, a été lancé à priorité basse pour détecter tôt une fuite.

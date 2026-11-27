@@ -1,0 +1,32 @@
+{
+  "status": "running",
+  "health": {
+    "status": "ok",
+    "model_ready": true,
+    "model_version": "unet-coco128-epoch4-bc04ae52",
+    "gpu_available": false,
+    "latent_available": true
+  },
+  "endpoint_checks": {
+    "/predict": "passed",
+    "/predict/visualize": "passed"
+  },
+  "metadata": {
+    "name": "COCO 2017 image colorizer",
+    "architecture": "unet/resnet18_unet",
+    "image_size": 128,
+    "colorspace": "CIELAB",
+    "outputs": "RGB PNG",
+    "model_ready": true,
+    "validation": {
+      "psnr": 24.049524223403687,
+      "ssim": 0.9148646002391324,
+      "delta_e00": 9.334777097537474,
+      "mae_ab": 0.06529213388833355
+    },
+    "latent_available": true,
+    "latent_dim": 8
+  },
+  "ui": "http://127.0.0.1:3000",
+  "limitation": "Webcam permission and visual quality require human review; no Git/image push performed"
+}

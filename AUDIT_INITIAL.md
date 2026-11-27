@@ -146,6 +146,42 @@ celui de l'export. Aucun avertissement TeX de débordement. Le bilan lisible est
   de modèle binaire. Les plus gros fichiers sont le PDF (~160 Ko), la capture
   navigateur (~149 Ko) et le lockfile npm (~95 Ko). Aucun push effectué.
 
+## Recette Docker achevée
+
+Le 27 novembre à 14:33:35 (Paris), la suite a enregistré
+`automated_delivery_finished`. La première tentative avait construit le backend,
+puis échoué sur la résolution DNS de `production.cloudfront.docker.com` pour
+les bases Node/nginx. Les journaux ont été copiés dans un dossier d'essai daté
+avant la reprise ; la résolution DNS est redevenue disponible sans changement
+des paramètres système. Le backend en cache a été réutilisé, puis le frontend
+et MLflow ont été construits avec succès.
+
+- Trois images Linux amd64 construites ; identifiants et tailles enregistrés
+  par `python scripts/collect_docker_evidence.py` dans
+  `docs/evidence/docker_images_20261127.json`.
+- `docker compose up -d --wait` réussi ; `docker compose ps` confirme le
+  backend healthy et le frontend actif, ports limités à 127.0.0.1.
+- Quatre endpoints vérifiés par HTTP avec le vrai export ResNet18 époque 4,
+  version `unet-coco128-epoch4-bc04ae52`. PNG de sortie et dimensions conservées.
+- `node scripts/browser_smoke.mjs` avec le libellé `SMOKE_ENVIRONMENT` défini
+  à `Docker Compose (FastAPI + nginx)` : onze
+  contrôles réussis, y compris erreurs d'upload, galerie, fichier local,
+  comparateur, variantes et téléchargement PNG. Capture inspectée visuellement.
+- L'image MLflow a passé santé, création d'expérience et création/lecture
+  Registry dans un conteneur temporaire sans volume Windows. Ce seul conteneur
+  de test a été arrêté et supprimé ; aucun dataset ou checkpoint supprimé.
+- `docker compose exec -T backend python -m pip freeze` conserve les versions
+  effectives Linux. La recette de l'interface Windows MLflow sur 5002 a aussi
+  vérifié types MIME, run filtré terminé et modèle Registry enregistré.
+- Le suivi distingue maintenant la phase d'échec historique d'une tentative
+  active, et n'annonce la fin qu'après le statut final du superviseur.
+- Le rapport LaTeX est recompilé avec les preuves Docker, les 110 tests
+  Python déjà réussis et la capture réelle ; aucune nouvelle exécution longue.
+
+Restent la webcam physique, l'acceptation visuelle par l'utilisateur et les
+workflows GitHub après autorisation du push. Les performances sur les photos
+argentiques restent une limite documentée, pas une qualité déclarée acquise.
+
 Le plan, les commandes de suivi et les conditions d'arrêt se trouvent dans
 `docs/FINALISATION_AUTOMATISEE.md`. Exécuter les notebooks dans l'ordre
 00 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 ; le 12 sert

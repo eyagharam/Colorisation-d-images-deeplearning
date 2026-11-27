@@ -1,5 +1,38 @@
 # Recette et finalisation de livraison
 
+## État final vérifié : Docker opérationnel
+
+Le 27 novembre 2026 à 14:34 heure de Paris, la suite automatique est terminée
+(`automated_delivery_finished`). Backend et frontend tournent sous Docker ;
+le backend est `healthy`. L'interface est sur `http://localhost:3000`, Swagger
+sur `http://127.0.0.1:8000/docs`, MLflow avec l'historique Windows sur
+`http://127.0.0.1:5002`.
+
+Les trois images Linux amd64 sont construites. Onze contrôles Chrome ont
+également réussi contre Docker : même modèle sélectionné, quatre endpoints,
+erreurs d'upload, galerie, fichier local, comparateur, variantes latentes et
+PNG téléchargé. La webcam physique et l'acceptation visuelle restent manuelles.
+
+Preuves finales :
+
+- [Recette HTTP Docker](evidence/recette_docker_20261127.json).
+- [Recette navigateur Docker](evidence/recette_docker_navigateur_20261127.json).
+- [Capture Docker](evidence/recette_docker_application_20261127.png).
+- [Identifiants des trois images et test MLflow isolé](evidence/docker_images_20261127.json).
+- [Versions effectives du backend Linux](evidence/docker_backend_packages_20261127.txt).
+
+L'image MLflow a réussi trois contrôles supplémentaires : santé, création
+d'une expérience et création/lecture d'un nom de modèle dans le Registry.
+Cette base de test était isolée, sans montage des données Windows ; son
+conteneur temporaire a été arrêté et supprimé après contrôle. Il ne s'agit
+pas d'un import de l'historique Windows ni d'une validation supplémentaire
+des poids de colorisation.
+
+Une première construction frontend avait échoué sur le DNS du CDN Docker.
+Ses journaux ont été archivés avant reprise. Les builds backend/frontend ont
+été réutilisés, puis MLflow et la recette complète ont réussi. Aucune
+configuration DNS système n'a été modifiée.
+
 ## Contrôles effectivement terminés
 
 Le 27 novembre 2026 à 13:06 heure de Paris, la recette a utilisé le frontend

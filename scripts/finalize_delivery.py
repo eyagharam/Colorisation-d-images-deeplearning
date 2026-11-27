@@ -37,6 +37,8 @@ def finish(low_memory_docker=False):
     OUTPUT.mkdir(parents=True, exist_ok=True)
     state_file = OUTPUT / 'status.json'
     state = json.loads(state_file.read_text()) if state_file.exists() else {'completed': []}
+    if 'error' in state:
+        state['previous_attempt_error'] = state.pop('error')
     state['worker_pid'] = os.getpid()
 
     def save(phase, **details):

@@ -1,0 +1,42 @@
+{
+  "observed_utc": "2026-11-27T13:33:52.194740+00:00",
+  "images": [
+    {
+      "Id": "sha256:36d976af709014106dd60f9e49d61179b532d318a54d8af54ccc01d20a486996",
+      "RepoTags": [
+        "colorisation_coco-backend:latest"
+      ],
+      "Created": "2026-11-27T12:40:30.907153745Z",
+      "Os": "linux",
+      "Architecture": "amd64",
+      "Size": 179715108
+    },
+    {
+      "Id": "sha256:ee2be445d6b7fdc0c043465de17cbdcc37ae26e1d10f7817b084fc1d00b58329",
+      "RepoTags": [
+        "colorisation_coco-frontend:latest"
+      ],
+      "Created": "2026-11-27T13:25:53.086525741Z",
+      "Os": "linux",
+      "Architecture": "amd64",
+      "Size": 28910352
+    },
+    {
+      "Id": "sha256:bdd24405f7a80274292a21d4c51a253f9815dda2f627976b09698b20373e3104",
+      "RepoTags": [
+        "colorisation_coco-mlflow:latest"
+      ],
+      "Created": "2026-11-27T13:32:42.961625788Z",
+      "Os": "linux",
+      "Architecture": "amd64",
+      "Size": 276965054
+    }
+  ],
+  "mlflow_fixture_note": "Temporary isolated database; does not import or replace Windows tracking.",
+  "mlflow_container_checks": {
+    "health": "passed",
+    "tracking_experiment_create": "passed",
+    "registry_create_and_read": "passed"
+  },
+  "status": "passed"
+}

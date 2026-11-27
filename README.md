@@ -58,8 +58,9 @@ a terminé son pilote, avec un gain confirmé sur 512 images internes.
 Le [plan de finalisation autorisé](docs/FINALISATION_AUTOMATISEE.md) distingue
 les résultats obtenus des tâches en attente. Le full ResNet18 CPU, les trois
 tests filtrés, FID/IS filtrés et sauvegardes locales sont terminés. La recette
-locale a réussi ; la recette Docker est suivie dans `scripts/status_project.py`
-et la webcam physique doit être vérifiée. **Ne pas relancer un entraînement**.
+locale et la recette Docker ont réussi, y compris les onze contrôles navigateur
+sur FastAPI/nginx et la recette isolée de l'image MLflow. La webcam physique
+et l'acceptation visuelle restent à vérifier. **Ne pas relancer un entraînement**.
 Consulter le [bilan des résultats filtrés](docs/RESULTATS_FILTRES_2026-11-27.md)
 et la [trame de démonstration sans slides](docs/DEMONSTRATION_15_20_MIN.md).
 

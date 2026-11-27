@@ -1,5 +1,11 @@
 # Réparation API et mesures de latence
 
+**État actuel du 27 novembre :** le modèle final sélectionné est ResNet18
+époque 4, servi sous Docker sur `http://localhost:3000`. Les 110 tests Python
+et les onze contrôles navigateur Docker sont réussis. Pour démarrer ou vérifier
+la livraison actuelle, suivre [la recette finale](RECETTE_LIVRAISON_2026-11-27.md).
+Les commandes et chiffres ci-dessous conservent l'historique de la réparation.
+
 Suite du diagnostic historique `ETAT_PROJET_2026-11-26.md`.
 
 Suite de cette réparation : `RENDU_IMAGE_ENTIERE.md` décrit la correction

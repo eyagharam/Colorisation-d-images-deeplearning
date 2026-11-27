@@ -106,10 +106,13 @@ def main():
     backups_done = (all(stage in previous for stage in ('backup_models', 'backup_datasets', 'backup_tracking'))
                     and 'backup_tracking_with_reviewed_metrics' in delivery_state.get('completed', []))
     docker_state = delivery_state.get('docker', {}).get('status', 'not_checked')
+    if delivery_state.get('phase') == 'failed':
+        docker_state = 'failed'
     value['summary'] = {'training_verified': 'verify_training_evidence' in previous,
                         'reviewed_evaluations_finished': reviewed_done,
                         'backups_finished': backups_done, 'docker_status': docker_state,
-                        'automated_delivery_finished': reviewed_done and backups_done and docker_state == 'running',
+                        'automated_delivery_finished': (reviewed_done and backups_done and docker_state == 'running'
+                                                        and delivery_state.get('phase') == 'automated_delivery_finished'),
                         'human_validation': ['physical webcam', 'visual acceptance'],
                         'git_push': 'requires user validation'}
     value['note'] = 'Recorded phases can be stale; active and RAM values are observed now. This command starts no jobs.'

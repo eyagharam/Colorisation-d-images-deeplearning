@@ -13,7 +13,7 @@ const ui = 'http://127.0.0.1:3000';
 const api = 'http://127.0.0.1:8000';
 fs.mkdirSync(path.join(root, 'reports/audit'), {recursive: true});
 const output = fs.mkdtempSync(path.join(root, 'reports/audit/browser_recipe_'));
-const evidence = {started_utc: new Date().toISOString(), checks: {},
+const evidence = {started_utc: new Date().toISOString(), environment: process.env.SMOKE_ENVIRONMENT || 'local services', checks: {},
   limitation: 'Automated local browser check; physical webcam and human visual acceptance not validated.'};
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(action, label, timeout = 45000) {

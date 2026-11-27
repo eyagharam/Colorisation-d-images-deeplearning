@@ -200,8 +200,8 @@ def build(output, compile_pdf=True):
             f"Export associé à {exported['validation_n_images']} images de validation, "
             f"rapport lié au checkpoint par {exported['validation_checkpoint_match']}. "
             f"Erreur absolue maximale ONNX/PyTorch sur cinq sondes : {exported['max_abs_error']:.2e}. "
-            'Compose est maintenant configuré pour cet export par défaut ; '
-            'la version effectivement chargée doit encore être contrôlée à l’exécution.'))
+            'Compose est configuré pour cet export par défaut ; '
+            'sa version chargée est documentée dans la recette Docker lorsqu’elle est disponible.'))
     recipe_path = ROOT / 'docs/evidence/recette_locale_20261127.json'
     if recipe_path.exists():
         recipe = json.loads(recipe_path.read_text(encoding='utf-8'))
@@ -215,6 +215,30 @@ def build(output, compile_pdf=True):
             'comparateur, sortie PNG, variantes apprises et latences client/serveur vérifiés. '
             'Chrome installé en mode headless, React de production et véritable ONNX local ; '
             'ce contrôle ne valide ni le runtime Docker, ni une webcam physique, ni l’acceptation visuelle humaine.'))
+    docker_browser_path = ROOT / 'docs/evidence/recette_docker_navigateur_20261127.json'
+    docker_images_path = ROOT / 'docs/evidence/docker_images_20261127.json'
+    if docker_browser_path.exists() and docker_images_path.exists():
+        browser = json.loads(docker_browser_path.read_text(encoding='utf-8'))
+        images = json.loads(docker_images_path.read_text(encoding='utf-8'))
+        snapshot['docker_browser_recipe'] = browser
+        snapshot['docker_image_recipe'] = images
+        passed = sum(value == 'passed' for value in browser['checks'].values())
+        sections.append(r'\subsection{Recette Docker complète}')
+        sections.append(escape(
+            f"Navigateur : {browser['status']}, {passed} contrôles, {browser['finished_utc']}. "
+            f"Version servie : {browser['health']['model_version']}, variantes disponibles : "
+            f"{browser['health']['latent_available']}. "
+            'Les images backend, frontend nginx et MLflow sont construites ; leurs identifiants sont conservés. '
+            f"Test isolé de l’image MLflow : {images['status']} (santé, création d’expérience, création/lecture Registry). "
+            'La base de test a été créée dans un conteneur temporaire supprimé après contrôle ; '
+            'elle ne remplace pas le tracking Windows. La webcam physique et l’acceptation visuelle humaine restent à vérifier.'))
+        screenshot = ROOT / 'docs/evidence/recette_docker_application_20261127.png'
+        if screenshot.exists():
+            shutil.copy2(screenshot, output / 'docker_application.png')
+            sections.append(r'\begin{figure}[htbp]\centering'
+                            r'\includegraphics[width=0.85\linewidth,height=0.45\textheight,keepaspectratio]{docker_application.png}'
+                            r'\caption{Recette réelle de React et FastAPI sous Docker, sur une fixture procédurale. '
+                            r'Cette image vérifie le parcours logiciel, pas la qualité sur COCO.}\end{figure}')
     checks = ROOT / 'reports/audit/finalisation_checks/pytest_reviewed.xml'
     if not checks.exists():
         checks = ROOT / 'reports/audit/finalisation_checks/pytest.xml'
@@ -239,7 +263,9 @@ def build(output, compile_pdf=True):
                     'fid_is': snapshot.get('FID validation'),
                     'docker': snapshot.get('Recette Docker'),
                     'delivery_status': snapshot.get('Finalisation de livraison'),
-                    'local_browser_recipe': snapshot.get('local_browser_recipe')}
+                    'local_browser_recipe': snapshot.get('local_browser_recipe'),
+                    'docker_browser_recipe': snapshot.get('docker_browser_recipe'),
+                    'docker_image_recipe': snapshot.get('docker_image_recipe')}
         destination = ROOT / 'docs/evidence/resultats_finaux_20261127.json'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(json.dumps(portable, ensure_ascii=False, indent=2), encoding='utf-8')

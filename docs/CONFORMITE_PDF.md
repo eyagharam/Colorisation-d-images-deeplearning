@@ -25,15 +25,15 @@ rendu ne prouve pas une validation ultérieure par l'enseignant.
 | Comparaison scientifique (guide p. 10, cadrage p. 2 et 4) | PSNR, SSIM, DeltaE00 et MAE ; U-Net meilleur sur ces mesures | L'objectif d'amélioration par Pix2Pix n'est pas atteint sur ces mesures ; le rapport doit conserver ce résultat négatif |
 | LPIPS et métriques génératives (guide p. 3, cadrage p. 4) | Comparaison filtrée commune sur 512 images, trois tests sur 4 997 images et FID/IS filtrés sur 2 048 images terminés ; voir `RESULTATS_FILTRES_2026-11-27.md` | Conserver les protocoles distincts ; limites de petit effectif FID et de graine unique au rapport |
 | Stabilisation GAN (guide p. 3) | Ablation pilote appariée terminée, une graine ; normalisation spectrale : MAE −5,33 %, LPIPS −4,68 % sur le tirage historique | Portée limitée au pilote ; pas de preuve de stabilité générale ni de résultat full avec cette option ; voir `BILAN_ABLATIONS_2026-11-27.md` |
-| Interpolation latente interactive (guide p. 3) | CVAE résiduelle entraînée sur 8 192 images ; variation des sorties et parité ONNX mesurées ; interpolation API et interface conditionnelle disponibles | Recette navigateur et jugement humain ; diversité apprise ne signifie pas justesse sémantique |
+| Interpolation latente interactive (guide p. 3) | CVAE entraînée sur 8 192 images ; variation et parité ONNX mesurées ; contrôle réellement actionné dans Chrome sous Docker | Jugement humain ; diversité apprise ne signifie pas justesse sémantique |
 | Données sans fuite et contrôle des doublons (guide p. 11, cadrage p. 3) | Audit complet terminé ; revue visuelle par l'assistant, neuf paires retenues et un faux positif ; train inchangé, validation filtrée 11 823, test filtré 4 997 | Revue humaine du protocole ; filtrage a posteriori documenté, recherche dHash non exhaustive ; ne pas qualifier les anciens scores de scores sans fuite |
-| Endpoints FastAPI, Pydantic, Swagger et erreurs HTTP (guide p. 6) | Quatre endpoints présents ; véritable ONNX chargé, Swagger accessible, image invalide rejetée en 400 | Renforcer la précision des schémas et les cas limites d'upload ; tests HTTP effectués avec TestClient, démo navigateur à terminer |
+| Endpoints FastAPI, Pydantic, Swagger et erreurs HTTP (guide p. 6) | Quatre endpoints et erreurs d'upload vérifiés par HTTP, localement et sous Docker ; vrai modèle ResNet18 chargé | Recette utilisateur sur ses propres images ; les essais de transport ne certifient pas la qualité des couleurs |
 | UX upload, galerie, webcam (guide p. 6) | Build, upload, galerie, comparateur et PNG testés dans Chrome headless avec la vraie API ; preuves sous `docs/evidence` | Webcam physique et acceptation visuelle humaine restent à vérifier |
-| Latences client et serveur (guide p. 6 et 10) | Durée client jusqu'à réception du PNG, durée serveur du seul appel ONNX ; header exposé par CORS | Vérification visuelle dans le navigateur ; les deux mesures couvrent des périmètres différents |
+| Latences client et serveur (guide p. 6 et 10) | Header exposé par CORS et deux durées réellement affichées dans la recette Chrome/Docker | Une observation de recette n'est pas un benchmark ; les deux mesures couvrent des périmètres différents |
 | Versioning DVC des données et checkpoints (guide p. 6 et 11) | Sauvegardes modèles et datasets terminées ; manifestes filtrés et nouvel export ajoutés à DVC et poussés vers la sauvegarde locale F: | Prévoir une copie hors site ; F: reste sur le même ordinateur |
 | Tracking et Registry (guide p. 6) | Runs et candidats enregistrés ; sélection figée avant test ; run filtré `149112e442bb4d7b9760e7db137684a6` terminé et inclus dans une nouvelle sauvegarde cohérente | Aucune promotion d'alias de production revendiquée ; la démonstration doit distinguer candidat Registry et déploiement local |
-| ONNX Runtime (guide p. 6) | Nouvel export lié à la validation par SHA256, parité maximale 3,58e-7 ; version ResNet18 époque 4 vérifiée par HTTP et navigateur | Compose est aligné sur cet export par défaut ; le runtime Docker doit encore être validé |
-| Dockerfiles multi-stage et Compose (guide p. 7) | Backend/frontend multi-stage, montage du modèle, santé, non-root et Compose valide ; image MLflow séparée | Moteur arrêté au diagnostic ; builds/recette programmés après les calculs si RAM suffisante |
+| ONNX Runtime (guide p. 6) | Export lié à la validation par SHA256, parité maximale 3,58e-7 ; version ResNet18 époque 4 vérifiée par HTTP et navigateur, y compris sous Docker | Préserver les fichiers ONNX externes et leurs métadonnées ensemble |
+| Dockerfiles multi-stage et Compose (guide p. 7) | Trois images construites ; backend healthy et nginx accessibles ; onze contrôles navigateur réussis ; image MLflow testée en base temporaire isolée | Webcam physique et acceptation visuelle ; pas de déploiement public ou publication d'image revendiqué |
 | CI lint, tests, build conteneurs (guide p. 7) | Workflows actualisés : Python CPU, Pytest, Ruff, notebooks, ESLint, tests HTTP frontend, build React et conteneurs | Contrôler l'exécution distante après validation du push ; les succès locaux ne la remplacent pas |
 | Ressources et latence (cadrage p. 2 et 4) | Benchmarks procéduraux réels : U-Net ONNX médian 3,48 ms, ResNet18 13,46 ms ; RSS observé respectivement 99,38 et 153,12 Mio | Conditions de charge différentes ; vérifier les latences navigateur séparément, aucune assimilation à une mesure réseau ou un maximum allocateur |
 | Rapport LaTeX/PDF et démo sans slides (guide p. 7, 10–11) | Source LaTeX et générateur depuis preuves, PDF réellement compilé et vérifié avec figures | Régénération après la suite et revue humaine ; répéter la démo 15–20 minutes, sans diaporama |
@@ -60,11 +60,11 @@ Le SSIM reste légèrement inférieur : il faut conserver ce compromis.
    synchronisés avec le remote local `completion-backup` (commande DVC vérifiée).
 3. Le nouvel export et les métriques filtrées sont vérifiés ; la recette HTTP
    sert bien ResNet18 époque 4. Compose est désormais aligné sur cet export.
-4. Après les calculs Python, construire et tester Docker si les ressources le permettent ;
-   contrôler le modèle effectivement chargé via les métadonnées de l'API.
-   Le mode explicite de mémoire limitée exige 1 200 Mio de RAM et 2 048 Mio
-   de swap libre, puis construit les trois images séquentiellement.
-5. Onze contrôles HTTP et navigateur sont passés, voir `RECETTE_LIVRAISON_2026-11-27.md`.
+4. Les trois images Docker sont construites, le backend est healthy et le modèle
+   sélectionné est vérifié par HTTP. L'image MLflow réussit aussi sa recette
+   Tracking/Registry dans une base temporaire isolée. Les identifiants sont conservés.
+5. Onze contrôles HTTP et navigateur sont passés localement puis sous Docker,
+   voir `RECETTE_LIVRAISON_2026-11-27.md`.
    Vérifier encore la webcam physique et répéter la démonstration de 15–20 minutes.
 6. Relire le PDF régénéré, contrôler les fichiers Git, puis obtenir validation
    avant le push et vérifier ensuite les workflows distants.

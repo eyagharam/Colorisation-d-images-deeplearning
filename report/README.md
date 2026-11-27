@@ -25,5 +25,6 @@ Modern et les paquets nécessaires sont conservés dans le cache local.
 
 Pour reconstruire sans compilateur : `python scripts/build_report.py --no-compile`,
 puis compiler `build/main.tex` avec XeLaTeX/Tectonic en conservant `facts.tex`
-et les figures à côté. Le rapport reste un document d'avancement tant que
-les calculs, le test final et la recette humaine ne sont pas achevés.
+et les figures à côté. Les calculs et recettes automatiques sont maintenant
+terminés ; le rapport signale explicitement les vérifications humaines et
+la CI distante encore à effectuer.
