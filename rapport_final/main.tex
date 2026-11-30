@@ -1,0 +1,476 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[french]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,float,caption,subcaption,xcolor,tikz,enumitem,siunitx}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\sisetup{output-decimal-marker={,},group-separator={\,}}
+\graphicspath{{figures/}}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf}
+\definecolor{cunet}{HTML}{4F74A8}
+\definecolor{cpix}{HTML}{B5793F}
+\definecolor{cres}{HTML}{3C9370}
+\tikzset{box/.style={draw,rounded corners=2pt,align=center,minimum height=8mm,inner sep=4pt,font=\small},
+         arr/.style={-{Stealth[length=2mm]},thick}}
+
+\title{\textbf{Colorisation automatique d'images noir et blanc}\\[2pt]
+\large U-Net, Pix2Pix et encodeur ResNet18 sur COCO 2017,\\ du modèle au déploiement MLOps}
+\author{Jihed Zouaghi \and Gharam Eya}
+\date{Projet de Deep Learning Avancé --- année universitaire 2026--2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+La colorisation consiste à retrouver les couleurs d'une photographie à partir de sa seule luminance.
+Nous formulons ce problème comme une traduction d'image à image dans l'espace CIELAB : le réseau
+reçoit le canal $L$ et prédit les deux canaux chromatiques $a$ et $b$. Trois générateurs sont entraînés
+sur les 106\,458 images d'apprentissage de COCO 2017 : une U-Net (perte $L_1$), un Pix2Pix
+(U-Net et discriminateur PatchGAN) et une U-Net dont l'encodeur est un ResNet18 préentraîné sur
+ImageNet et gelé. Le modèle est choisi sur la validation, selon une règle fixée avant tout accès au test.
+Le modèle ResNet18 obtient les meilleurs résultats sur le test filtré de 4\,997 images :
+$\Delta E_{00}=9{,}36$, MAE $ab=0{,}0653$ et LPIPS $=0{,}140$, contre $9{,}80$, $0{,}0690$ et $0{,}157$ pour l'U-Net.
+Pix2Pix ne dépasse pas l'U-Net sur les métriques par paires, mais obtient un meilleur FID, ce qui
+illustre le désaccord entre fidélité et réalisme. Le modèle retenu est exporté en ONNX
+(écart maximal à PyTorch de $3{,}6\times10^{-7}$). Il est servi par une API FastAPI et une interface
+React conteneurisées avec Docker, et l'ensemble est tracé par DVC, MLflow et une intégration continue.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introduction}
+Les archives photographiques, familiales ou historiques, sont en grande partie en noir et blanc.
+Les coloriser à la main demande des heures de travail par image. Le but de ce projet est d'automatiser
+cette tâche avec un réseau de neurones profond, puis de livrer le modèle sous la forme d'une application
+web utilisable et reproductible.
+
+La difficulté principale est que le problème est \textbf{mal posé} : une même luminance est
+compatible avec plusieurs couleurs. Une voiture grise en niveaux de gris peut être rouge, bleue ou verte.
+Le réseau doit donc s'appuyer sur la sémantique de la scène (le ciel est souvent bleu, la végétation verte)
+pour proposer des couleurs \emph{plausibles}. Retrouver les couleurs \emph{exactes} n'est pas garanti.
+
+\paragraph{Objectifs.} Conformément au cadrage du projet~\cite{cadrage} et au guide du module~\cite{guide}, nous visons à :
+\begin{enumerate}[nosep]
+  \item comparer une U-Net de référence à un modèle génératif adversarial Pix2Pix ;
+  \item évaluer les modèles avec des métriques de fidélité (PSNR, SSIM, $\Delta E_{00}$), perceptuelles (LPIPS) et génératives (FID, IS) ;
+  \item étudier la stabilisation de l'apprentissage GAN et une interpolation dans un espace latent ;
+  \item déployer le meilleur modèle dans une chaîne MLOps complète : versionnement, suivi d'expériences, API, interface, conteneurs et intégration continue.
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{itemize}[nosep]
+  \item Un protocole de données sans fuite : partitions disjointes, audit de décodage, détection de doublons par hachage et revue manuelle.
+  \item Trois générateurs entraînés sur la totalité du train COCO et comparés sur les mêmes images.
+  \item Deux ablations, sur le préentraînement de l'encodeur et sur la normalisation spectrale du discriminateur, ainsi qu'une extension CVAE pour l'interpolation latente.
+  \item Une application déployée (ONNX, FastAPI, React, Docker), couverte par 110 tests automatisés.
+\end{itemize}
+
+%=====================================================================
+\section{État de l'art}
+\paragraph{Approches historiques.} Les premières méthodes demandaient à l'utilisateur de placer des
+traits de couleur, qu'un algorithme propageait ensuite aux pixels voisins de luminance proche~\cite{levin}.
+D'autres transféraient les couleurs d'une image de référence choisie à la main.
+
+\paragraph{Apprentissage profond.} Zhang \emph{et al.}~\cite{colorful} traitent la colorisation comme une
+\emph{classification} sur 313 classes de couleurs quantifiées dans le plan $ab$. Un rééquilibrage des
+classes compense la rareté des couleurs saturées. Ils montrent qu'une simple régression produit des images
+ternes, car elle prédit une moyenne des solutions possibles. Iizuka \emph{et al.}~\cite{iizuka} combinent des
+caractéristiques locales et globales de la scène.
+
+\paragraph{Traduction d'image à image.} Pix2Pix~\cite{pix2pix} associe un générateur U-Net~\cite{unet}
+à un discriminateur conditionnel PatchGAN. La perte adversariale favorise des textures réalistes,
+et une perte $L_1$ maintient la sortie proche de la vérité. La normalisation spectrale~\cite{sn} borne la
+constante de Lipschitz du discriminateur et stabilise l'apprentissage.
+
+\paragraph{Transfert d'apprentissage.} Les encodeurs préentraînés sur ImageNet, comme ResNet~\cite{resnet},
+reconnaissent déjà les objets et les matières. Réutilisés dans un encodeur U-Net, ils apportent une
+connaissance sémantique utile pour choisir les couleurs. C'est l'hypothèse testée par notre troisième modèle.
+
+%=====================================================================
+\section{Données et prétraitement}
+\subsection{Jeu de données et partitions}
+COCO 2017~\cite{coco} contient des photographies variées de scènes du quotidien. La colorisation ne
+demande aucune annotation : chaque image couleur fournit elle-même sa paire (entrée $L$, cible $ab$).
+Le tableau~\ref{tab:splits} décrit les trois partitions.
+
+\begin{table}[H]\centering
+\caption{Partitions utilisées. val2017 est réservé à l'évaluation finale.}\label{tab:splits}
+\begin{tabular}{llrl}\toprule
+Partition & Source & Images & Usage\\\midrule
+Apprentissage & train2017 (90\,\%) & \num{106458} & mise à jour des poids\\
+Validation & train2017 (10\,\%) & \num{11823} & choix de l'époque et du modèle\\
+Test & val2017 officiel & \num{4997} & évaluation finale, utilisée une seule fois\\\bottomrule
+\end{tabular}\end{table}
+
+Le découpage utilise une graine fixe (42) et des fichiers manifestes CSV, ce qui le rend reproductible
+sans dupliquer les images. Un audit complet a décodé les \num{123287} fichiers et n'a trouvé aucune image corrompue.
+
+\subsection{Contrôle des fuites de données}
+Une image présente à la fois en apprentissage et en test fausserait l'évaluation. Chaque image est donc
+résumée par trois empreintes : le SHA256 du fichier, le SHA256 des pixels décodés et un hachage perceptuel
+dHash de 64 bits. Les paires d'images appartenant à deux partitions différentes avec une distance de Hamming
+$\le 1$ ont été examinées une par une. Sur dix paires candidates, nous avons trouvé un doublon exact,
+huit photos de la même scène et un faux positif. Six images de validation et trois images de test ont été
+retirées. L'ensemble d'apprentissage n'a pas été modifié.
+
+\subsection{Espace CIELAB et normalisation}
+L'espace CIELAB sépare la luminance $L\in[0,100]$ de la chrominance : l'axe $a$ va du vert au magenta,
+l'axe $b$ du bleu au jaune (figure~\ref{fig:lab}). Ce choix présente trois avantages :
+\begin{itemize}[nosep]
+\item le réseau ne prédit que deux canaux ;
+\item les détails de l'image viennent de la vraie luminance ;
+\item les distances dans cet espace suivent approximativement la perception humaine.
+\end{itemize}
+Les canaux sont ramenés dans $[-1,1]$ :
+\begin{equation}
+L_n=\frac{L}{50}-1,\qquad (a_n,b_n)=\frac{(a,b)}{128}.
+\end{equation}
+Chaque image est recadrée au centre en $128\times128$ pixels. Un retournement horizontal aléatoire
+($p=0{,}5$) est appliqué en apprentissage uniquement.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{lab_decomposition.png}
+\caption{Décomposition CIELAB d'une image d'exemple de l'application. Le réseau reçoit $L$ et doit reconstruire $a$ et $b$.}\label{fig:lab}
+\end{figure}
+
+%=====================================================================
+\section{Méthodes}
+\subsection{Chaîne de colorisation}
+La figure~\ref{fig:pipeline} résume l'inférence. Le réseau travaille en $128\times128$. Seuls les canaux
+$ab$ prédits sont agrandis à la taille d'origine, puis recombinés avec la luminance originale en pleine
+résolution. On conserve ainsi la netteté, le cadrage et les dimensions de la photographie.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=6mm]
+\node[box,fill=gray!15] (in) {Photo\\$H\times W$};
+\node[box,right=of in] (gray) {Luminance $L$\\(niveaux de gris)};
+\node[box,right=of gray] (small) {$L$ réduite\\$128\times128$};
+\node[box,right=of small,fill=cres!20] (net) {Générateur\\$G(L)$};
+\node[box,below=10mm of net] (ab) {$\hat a\hat b$ agrandis\\à $H\times W$};
+\node[box] (lab) at (gray |- ab) {$[L,\hat a,\hat b]$\\pleine résolution};
+\node[box,fill=orange!20] (out) at (in |- ab) {Photo\\colorisée};
+\draw[arr] (in)--(gray); \draw[arr] (gray)--(small); \draw[arr] (small)--(net);
+\draw[arr] (net)--(ab); \draw[arr] (ab)--(lab); \draw[arr] (lab)--(out);
+\draw[arr,dashed] (gray.south)--(lab.north);
+\end{tikzpicture}
+\caption{Chaîne d'inférence. La luminance originale (pointillés) est réutilisée telle quelle.}\label{fig:pipeline}
+\end{figure}
+
+\subsection{U-Net de référence}
+Le générateur est une U-Net à cinq niveaux (figure~\ref{fig:unet}). L'encodeur applique des convolutions
+$4\times4$ de pas 2, suivies d'une normalisation par lots (BatchNorm) et d'une activation LeakyReLU, et réduit
+l'image de $128$ à $4$ pixels de côté. Le décodeur remonte la résolution par convolutions transposées.
+Les \emph{connexions de saut} concatènent à chaque niveau les caractéristiques de l'encodeur, ce qui
+préserve les contours. La sortie passe par une tangente hyperbolique ($\tanh$), qui la borne à $[-1,1]$.
+La largeur de base est de 16 canaux, et un dropout de $0{,}5$ est appliqué aux deux premiers blocs du décodeur.
+Le réseau a 5 niveaux au lieu des 8 de l'original pour pouvoir être entraîné sur CPU.
+La perte est l'erreur absolue moyenne :
+\begin{equation}
+\mathcal L_{L_1}(G)=\mathbb E_{(L,ab)}\big[\lVert ab-G(L)\rVert_1\big].
+\end{equation}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\foreach \i/\h/\c/\lab in {0/2.6/16/{64},1/2.0/32/{32},2/1.5/64/{16},3/1.1/128/{8},4/0.8/128/{4}}{
+  \draw[fill=cunet!25] (\i*1.05,-\h/2) rectangle ++(0.45,\h);
+  \node[font=\scriptsize,below] at (\i*1.05+0.22,-\h/2) {\lab$^2$};
+  \node[font=\scriptsize,above] at (\i*1.05+0.22,\h/2) {\c};
+}
+\foreach \i/\h in {3/1.1,2/1.5,1/2.0,0/2.6}{
+  \pgfmathsetmacro\xx{9.9-\i*1.05}
+  \draw[fill=cunet!45] (\xx,-\h/2) rectangle ++(0.45,\h);
+  \draw[->,gray,thick] (\i*1.05+0.45,0.15+\h/2*0.3) to[bend left=12] (\xx,0.15+\h/2*0.3);
+}
+\draw[fill=cres!40] (10.95,-1.4) rectangle ++(0.45,2.8); \node[font=\scriptsize,above] at (11.17,1.4) {2 ($ab$)};
+\node[font=\small] (Lin) at (-1.0,0) {$L$};
+\draw[arr] (Lin) -- (-0.05,0);
+\node[font=\scriptsize,gray,align=center] at (5.6,-0.9) {goulot\\$4\times4$};
+\node[font=\small,align=center] at (2.2,-2.0) {Encodeur (convolutions de pas 2)};
+\node[font=\small,align=center] at (8.6,-2.0) {Décodeur (convolutions transposées)};
+\node[font=\scriptsize,gray] at (5.3,1.75) {connexions de saut};
+\end{tikzpicture}
+\caption{U-Net du projet pour une entrée $128\times128$. Au-dessus des blocs : nombre de canaux ; en dessous : résolution.}\label{fig:unet}
+\end{figure}
+
+\subsection{Pix2Pix : U-Net et discriminateur PatchGAN}
+Pix2Pix réutilise la même U-Net comme générateur $G$ et lui ajoute un discriminateur conditionnel $D$.
+$D$ reçoit la concaténation $[L,ab]$ et produit une grille de scores : chacun juge si un patch local
+est réel ou généré (PatchGAN). Les objectifs, avec une entropie croisée binaire, sont :
+\begin{align}
+\mathcal L_D &= \tfrac12\Big(\mathrm{BCE}\big(D(L,ab),1\big)+\mathrm{BCE}\big(D(L,G(L)),0\big)\Big),\\
+\mathcal L_G &= \mathrm{BCE}\big(D(L,G(L)),1\big)+\lambda\,\mathcal L_{L_1}(G),\qquad \lambda=100.
+\end{align}
+À chaque itération, $D$ est mis à jour sur une sortie de $G$ détachée du graphe de calcul. $D$ est
+ensuite gelé pendant la mise à jour de $G$. En option, la normalisation spectrale~\cite{sn} contraint
+chaque couche de $D$.
+
+\subsection{U-Net à encodeur ResNet18 gelé}
+L'encodeur est un ResNet18~\cite{resnet} dont nous utilisons les poids ImageNet officiels (vérifiés par
+SHA256), sans la couche de classification. Il est \textbf{gelé} : il ne reçoit aucun gradient et ses
+statistiques BatchNorm sont figées. La luminance est d'abord reconvertie en niveaux de gris sRGB,
+puis normalisée avec la moyenne et l'écart-type d'ImageNet, afin de correspondre à la distribution vue
+lors du préentraînement. Les caractéristiques de cinq niveaux alimentent un décodeur U-Net entraînable.
+La dernière convolution est initialisée à zéro : le modèle commence donc par prédire du gris ($ab=0$),
+puis apprend la couleur. Cette architecture ajoute de la connaissance sémantique sans augmenter le coût
+d'entraînement de l'encodeur.
+
+\subsection{Extension : interpolation latente par CVAE}
+Pour proposer plusieurs colorisations plausibles, nous ajoutons au modèle de base gelé un
+\emph{autoencodeur variationnel conditionnel} (CVAE)~\cite{cvae}. En apprentissage, un encodeur
+$q(z\mid L,ab,G(L))$ produit la moyenne et la variance d'un latent gaussien $z\in\mathbb R^8$.
+Un décodeur prédit une correction chromatique résiduelle, bornée à $\pm0{,}25$. La perte est
+$\mathcal L_{L_1}+0{,}001\,D_{KL}\big(q\,\Vert\,\mathcal N(0,I)\big)$, optimisée grâce à l'astuce de
+reparamétrisation~\cite{vae}. En inférence, l'interface interpole linéairement entre deux vecteurs latents
+$z_0$ et $z_1$ selon un curseur $\alpha\in[0,1]$.
+
+%=====================================================================
+\section{Protocole expérimental}
+\subsection{Hyperparamètres}
+\begin{table}[H]\centering
+\caption{Configuration d'entraînement (fichiers \texttt{configs/*\_coco128\_full.yaml}).}\label{tab:hp}
+\begin{tabular}{lccc}\toprule
+ & U-Net & Pix2Pix & ResNet18 gelé\\\midrule
+Résolution & \multicolumn{3}{c}{$128\times128$}\\
+Taille de lot & \multicolumn{3}{c}{2}\\
+Optimiseur & \multicolumn{3}{c}{Adam, $\eta=2\cdot10^{-4}$, $\beta=(0{,}5\,;\,0{,}999)$}\\
+Graine & \multicolumn{3}{c}{42}\\
+Perte & $L_1$ & GAN $+\,100\,L_1$ & $L_1$\\
+Époques max. / patience & 20 / 5 & 20 / 5 & 5 / 3\\
+Meilleure époque & 7 & 7 & 4\\
+Matériel & \multicolumn{3}{c}{CPU, 8 Go de RAM}\\\bottomrule
+\end{tabular}\end{table}
+
+Le meilleur checkpoint est celui qui minimise la MAE $ab$ sur 512 images de validation. L'entraînement
+s'arrête quand cette mesure ne s'améliore plus pendant le nombre d'époques fixé par la patience.
+Les checkpoints de reprise sauvegardent aussi l'état de l'optimiseur et les générateurs aléatoires :
+un test automatisé vérifie qu'un entraînement interrompu puis repris donne le même résultat qu'un
+entraînement continu.
+
+\subsection{Métriques}
+\begin{itemize}[nosep]
+\item \textbf{PSNR} et \textbf{SSIM} (en RGB) mesurent la fidélité au pixel et à la structure. Comme la luminance est identique à l'original, le SSIM reste élevé même quand les couleurs sont fausses.
+\item \textbf{$\Delta E_{00}$} (CIEDE2000) mesure l'écart de couleur perçu : une différence d'environ 2 est perceptible par l'œil.
+\item \textbf{MAE $ab$} est l'erreur absolue moyenne sur les canaux normalisés. C'est la métrique de sélection, cohérente avec la perte $L_1$.
+\item \textbf{LPIPS}~\cite{lpips} (réseau SqueezeNet) est une distance perceptuelle calculée sur des caractéristiques profondes.
+\item \textbf{FID}~\cite{fid} et \textbf{IS} comparent des \emph{distributions} d'images, à partir des caractéristiques d'Inception, sur 2\,048 images de validation. Ils mesurent le réalisme, pas la justesse de la couleur de chaque image.
+\end{itemize}
+
+\subsection{Règle de sélection}
+Pour éviter tout biais de sélection, la règle a été enregistrée \emph{avant} l'évaluation du test :
+le modèle ResNet18 n'est retenu que s'il améliore \emph{à la fois} la MAE sur toute la validation et
+le LPIPS sur un tirage commun de 512 images de validation, par rapport à l'U-Net. Le test n'a servi
+qu'une fois, et aucun hyperparamètre n'a été ajusté d'après ses scores.
+
+%=====================================================================
+\section{Résultats}
+\subsection{Comparaison sur la validation et sélection}
+Sur toute la validation filtrée (\num{11823} images), ResNet18 obtient une MAE de $0{,}0653$ contre
+$0{,}0693$ pour l'U-Net, et un LPIPS de $0{,}143$ contre $0{,}160$ sur le tirage commun. Les deux
+critères sont satisfaits : \textbf{ResNet18 est sélectionné}. La figure~\ref{fig:val512} ajoute la
+référence « gris » ($ab=0$) et la saturation moyenne (chroma) des sorties.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{comparaison512.png}
+\caption{Comparaison sur les mêmes 512 images de validation. « Gris » est la référence sans couleur. Le chroma rapporté à la référence mesure la saturation, pas la justesse des couleurs.}\label{fig:val512}
+\end{figure}
+
+La figure~\ref{fig:courbe} montre l'apprentissage de ResNet18. La perte d'apprentissage diminue de
+façon régulière, tandis que la MAE de validation atteint son minimum à l'époque 4 puis remonte à
+l'époque 5, signe de surapprentissage. L'arrêt précoce et la sélection de l'époque 4 sont donc justifiés.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.78\linewidth]{courbe_resnet18.png}
+\caption{Courbes d'apprentissage du modèle ResNet18 (suivi MLflow).}\label{fig:courbe}
+\end{figure}
+
+\subsection{Évaluation finale sur le test}
+\begin{table}[H]\centering
+\caption{Test filtré (\num{4997} images de val2017). En gras : meilleur score.}\label{tab:test}
+\begin{tabular}{lccccc}\toprule
+Modèle & PSNR (dB) $\uparrow$ & SSIM $\uparrow$ & $\Delta E_{00}\downarrow$ & MAE $ab\downarrow$ & LPIPS $\downarrow$\\\midrule
+U-Net & 23,71 & \textbf{0,918} & 9,80 & 0,0690 & 0,157\\
+Pix2Pix & 22,75 & 0,899 & 11,10 & 0,0770 & 0,173\\
+U-Net / ResNet18 gelé & \textbf{24,08} & 0,915 & \textbf{9,36} & \textbf{0,0653} & \textbf{0,140}\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{resultats_test.png}
+\caption{Résultats du tableau~\ref{tab:test}. Les axes verticaux ne partent pas de zéro, afin de rendre les écarts lisibles.}\label{fig:test}
+\end{figure}
+
+Les résultats du test confirment ceux de la validation. Par rapport à l'U-Net, ResNet18 réduit
+$\Delta E_{00}$ de 4,5\,\%, la MAE de 5,4\,\% et le LPIPS de 10,9\,\%. Il ne perd que $0{,}003$ en SSIM.
+L'écart entre validation et test est très faible (par exemple, une MAE de 0,0653 dans les deux cas),
+ce qui indique une bonne généralisation sans surajustement à la validation.
+
+\subsection{Métriques génératives}
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{fid_is.png}
+\caption{FID et Inception Score sur les mêmes 2\,048 images de validation.}\label{fig:fid}
+\end{figure}
+ResNet18 obtient aussi le meilleur FID (40,8) et l'IS le plus proche de celui des vraies images.
+Pix2Pix, moins bon que l'U-Net sur toutes les métriques par paires, obtient pourtant un meilleur
+FID (41,5 contre 43,4). Ce désaccord est discuté en section~\ref{sec:discussion}.
+
+\subsection{Ablations}
+Deux expériences pilotes ont été menées : 8\,192 images d'apprentissage, au plus 5 époques,
+graine 42, évaluation sur 512 images de validation (figure~\ref{fig:abl}).
+\begin{itemize}[nosep]
+\item \textbf{Préentraînement de l'encodeur.} À architecture identique, un encodeur ImageNet gelé
+réduit la MAE de 9,8\,\% et le LPIPS de 19,1\,\% par rapport à un encodeur aléatoire gelé. Le gain
+vient donc de la connaissance sémantique acquise sur ImageNet, et pas seulement de l'architecture.
+\item \textbf{Normalisation spectrale.} Pour un Pix2Pix initialisé depuis l'U-Net, la normalisation
+spectrale du discriminateur réduit la MAE de 5,3\,\% et le LPIPS de 4,7\,\%. Les deux variantes
+restent cependant moins bonnes que l'U-Net seule sur ce tirage.
+\end{itemize}
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\linewidth]{ablations.png}
+\caption{Ablations pilotes : MAE $ab$ et LPIPS (plus bas = meilleur).}\label{fig:abl}
+\end{figure}
+
+\subsection{Extension latente}
+La CVAE, entraînée sur 8\,192 images pendant 5 époques, atteint une MAE de $0{,}0633$ avec un latent
+nul, et une variation moyenne de $0{,}031$ sur les canaux $ab$ entre deux échantillons latents.
+Le contrôle d'interpolation produit donc des variantes réellement différentes. Leur justesse
+sémantique n'est pas garantie.
+
+%=====================================================================
+\section{Discussion}\label{sec:discussion}
+\paragraph{Pourquoi le transfert ImageNet aide-t-il ?} Choisir une couleur suppose de reconnaître
+l'objet. L'encodeur ResNet18 apporte cette reconnaissance, apprise sur 1,2 million d'images annotées.
+L'ablation montre que le même encodeur non préentraîné est nettement moins bon. Le gel de l'encodeur
+réduit aussi le nombre de paramètres à entraîner et le risque de surapprentissage, ce qui est décisif
+sur CPU.
+
+\paragraph{Pourquoi Pix2Pix ne dépasse-t-il pas l'U-Net ?} Les métriques par paires (PSNR, $\Delta E$,
+MAE) comparent chaque pixel à \emph{une} vérité. Face à l'ambiguïté des couleurs, la prédiction qui les
+minimise est une couleur moyenne et prudente. Le GAN, lui, est encouragé à produire des couleurs réalistes,
+même si elles diffèrent de la vérité : il est pénalisé par ces métriques mais récompensé par le FID,
+qui compare des distributions. Notre budget de calcul (CPU, lot de 2, une seule graine) a pu limiter aussi
+la convergence de l'apprentissage adversarial. Nous conservons ce résultat négatif plutôt que de ne présenter
+que les expériences favorables.
+
+\paragraph{Désaturation.} Tous les modèles produisent des couleurs moins saturées que les images réelles
+(figure~\ref{fig:val512}, chroma relatif entre 0,41 et 0,54). C'est la conséquence attendue d'une régression
+$L_1$ sur un problème multimodal~\cite{colorful}. ResNet18 est le plus saturé des trois, ce qui est cohérent
+avec sa meilleure compréhension des scènes. Qualitativement, ResNet18 restitue davantage de bleu dans certains ciels et de jaune sur les fruits.
+En revanche, plusieurs scènes restent beiges ou brunes, et les vêtements, colliers rouges et façades,
+dont la couleur est arbitraire, ne retrouvent pas les couleurs de référence.
+
+%=====================================================================
+\section{Déploiement et chaîne MLOps}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=5mm and 6mm]
+\node[box,fill=gray!15] (data) {COCO 2017\\manifestes};
+\node[box,right=of data] (train) {Entraînement\\PyTorch};
+\node[box,right=of train] (eval) {Évaluation\\sélection};
+\node[box,right=of eval,fill=cres!20] (onnx) {Export\\ONNX};
+\node[box,below=12mm of onnx,fill=cunet!20] (api) {FastAPI\\ONNX Runtime};
+\node[box,left=of api,fill=cunet!20] (ui) {React\\(nginx)};
+\node[box,left=of ui] (user) {Utilisateur\\navigateur};
+\node[box,above=6mm of train,fill=yellow!20] (mlflow) {MLflow\\runs, registre};
+\node[box,above=6mm of data,fill=yellow!20] (dvc) {DVC\\données, modèles};
+\node[draw,dashed,rounded corners,fit=(api)(ui),inner sep=6pt,label={[font=\small]below:Docker Compose}] {};
+\node[box,below=12mm of data,fill=red!10] (ci) {GitHub Actions\\lint, tests, builds};
+\draw[arr] (data)--(train); \draw[arr] (train)--(eval); \draw[arr] (eval)--(onnx);
+\draw[arr] (onnx)--(api); \draw[arr] (api)--(ui); \draw[arr] (ui)--(user);
+\draw[arr,dashed] (train)--(mlflow); \draw[arr,dashed] (data)--(dvc);
+\end{tikzpicture}
+\caption{Chaîne MLOps du projet, des données à l'utilisateur.}\label{fig:mlops}
+\end{figure}
+
+\paragraph{Versionnement et suivi.} Git ne contient que le code et de petits fichiers pointeurs
+\texttt{.dvc}. Les images et les checkpoints sont versionnés par DVC~\cite{dvc}. Chaque entraînement est
+enregistré dans MLflow~\cite{mlflow} : paramètres, courbes par époque, checkpoint et figures. Le modèle
+retenu est inscrit au registre de modèles avec l'alias \texttt{candidate}.
+
+\paragraph{Export et inférence.} Le générateur est exporté au format ONNX~\cite{onnx}. Sur cinq entrées
+de contrôle, l'écart maximal avec PyTorch est de $3{,}6\times10^{-7}$. Sur CPU, la latence médiane du
+réseau seul est de 3,5\,ms pour l'U-Net et de 13,5\,ms pour ResNet18. Le service complet, décodage et
+encodage PNG compris, prend environ 80\,ms pour une image de $640\times480$.
+
+\paragraph{API et interface.} FastAPI expose quatre points d'accès : \texttt{/health},
+\texttt{/model/metadata}, \texttt{/predict} (réponse JSON) et \texttt{/predict/visualize} (image PNG).
+Les réponses sont validées par des schémas Pydantic et documentées par Swagger. Les fichiers invalides
+renvoient une erreur 400, les fichiers trop lourds (plus de 10\,Mo) une erreur 413, et l'absence de
+modèle une erreur 503. L'orientation EXIF des photos est appliquée et les images de plus de 8 millions
+de pixels sont refusées. L'interface React (figure~\ref{fig:app}) permet le dépôt d'image, la capture
+webcam, la comparaison avant/après par curseur, le téléchargement du PNG et l'affichage des latences
+serveur et client. Le monitoring n'enregistre que des statistiques agrégées (latence, luminosité et
+saturation moyennes), jamais les images, et signale une dérive de la luminosité des entrées.
+
+\paragraph{Conteneurs et intégration continue.} Les images Docker sont construites en plusieurs étapes
+(multi-stage). Le modèle est monté en lecture seule, le backend s'exécute sans droits administrateur
+et un contrôle de santé conditionne le démarrage du frontend. Les workflows GitHub Actions exécutent
+le lint (Ruff, ESLint), les 110 tests Python (Pytest), les tests du frontend, la validation des notebooks
+et la construction des conteneurs. Les tests couvrent les conversions de couleur, les partitions, les
+architectures, la reprise d'entraînement, l'export ONNX, le registre et le contrat de l'API.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\linewidth]{application.png}
+\caption{Application déployée sous Docker : colorisation d'une image de démonstration avec le modèle ResNet18, curseur avant/après, variantes latentes et latences (20\,ms côté serveur, 78\,ms côté client).}\label{fig:app}
+\end{figure}
+
+%=====================================================================
+\section{Limites et perspectives}
+\paragraph{Limites.}
+\begin{itemize}[nosep]
+\item Les couleurs sont prédites en $128\times128$, et les sorties restent désaturées sur les objets de couleur arbitraire.
+\item Chaque configuration n'a été entraînée qu'avec une graine, sans intervalle de confiance. Les budgets d'époques diffèrent selon les modèles.
+\item Le filtrage des doublons a été fait après les premières expériences. La recherche par dHash (distance $\le1$) n'est pas exhaustive. Les scores portent sur 4\,997 images, pas sur le benchmark officiel complet de 5\,000.
+\item Le FID estimé sur 2\,048 images est biaisé et ne doit être comparé qu'au sein de ce protocole.
+\item Les photographies argentiques anciennes, dont le contraste et le contenu diffèrent de COCO, donnent des résultats moins bons.
+\end{itemize}
+
+\paragraph{Perspectives.}
+\begin{itemize}[nosep]
+\item Remplacer la régression par une classification sur des classes de couleurs quantifiées, avec rééquilibrage~\cite{colorful}, ou ajouter une perte perceptuelle, pour lutter contre la désaturation.
+\item Entraîner sur GPU en $256\times256$, avec plusieurs graines et des budgets égaux.
+\item Dégeler progressivement l'encodeur.
+\item Explorer les modèles de diffusion pour générer plusieurs colorisations diverses.
+\item Mener une évaluation humaine (test de Turing visuel), plus pertinente que les métriques automatiques pour un problème ambigu.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusion}
+Nous avons construit une chaîne complète de colorisation automatique, des données COCO jusqu'à une
+application web conteneurisée. L'étude comparative montre que l'ajout d'un encodeur ResNet18 préentraîné
+et gelé à une U-Net améliore toutes les mesures de couleur et la mesure perceptuelle, pour un coût
+d'entraînement réduit. Pix2Pix produit des distributions plus réalistes (meilleur FID que l'U-Net) mais
+moins fidèles pixel à pixel. Ce compromis est caractéristique des problèmes mal posés. La rigueur du
+protocole (partitions sans fuite, règle de sélection fixée avant le test, traçabilité par DVC et MLflow,
+tests automatisés) rend ces conclusions vérifiables et reproductibles. La désaturation reste la principale
+limite et oriente nos travaux futurs vers des objectifs de classification et des modèles génératifs plus récents.
+
+\begin{thebibliography}{99}
+\bibitem{guide} H. Ghazouani, \emph{Guide du projet de module Deep Learning Avancé}, 2026--2027.
+\bibitem{cadrage} J. Zouaghi et E. Gharam, \emph{Compte rendu de cadrage : colorisation automatique d'images noir et blanc}, 13 octobre 2026.
+\bibitem{levin} A. Levin, D. Lischinski et Y. Weiss, « Colorization using optimization », \emph{ACM SIGGRAPH}, 2004.
+\bibitem{colorful} R. Zhang, P. Isola et A. A. Efros, « Colorful image colorization », \emph{ECCV}, 2016.
+\bibitem{iizuka} S. Iizuka, E. Simo-Serra et H. Ishikawa, « Let there be color! Joint end-to-end learning of global and local image priors for automatic image colorization », \emph{ACM SIGGRAPH}, 2016.
+\bibitem{unet} O. Ronneberger, P. Fischer et T. Brox, « U-Net: convolutional networks for biomedical image segmentation », \emph{MICCAI}, 2015.
+\bibitem{pix2pix} P. Isola, J.-Y. Zhu, T. Zhou et A. A. Efros, « Image-to-image translation with conditional adversarial networks », \emph{CVPR}, 2017.
+\bibitem{sn} T. Miyato, T. Kataoka, M. Koyama et Y. Yoshida, « Spectral normalization for generative adversarial networks », \emph{ICLR}, 2018.
+\bibitem{resnet} K. He, X. Zhang, S. Ren et J. Sun, « Deep residual learning for image recognition », \emph{CVPR}, 2016.
+\bibitem{coco} T.-Y. Lin \emph{et al.}, « Microsoft COCO: common objects in context », \emph{ECCV}, 2014.
+\bibitem{vae} D. P. Kingma et M. Welling, « Auto-encoding variational Bayes », \emph{ICLR}, 2014.
+\bibitem{cvae} K. Sohn, H. Lee et X. Yan, « Learning structured output representation using deep conditional generative models », \emph{NeurIPS}, 2015.
+\bibitem{lpips} R. Zhang, P. Isola, A. A. Efros, E. Shechtman et O. Wang, « The unreasonable effectiveness of deep features as a perceptual metric », \emph{CVPR}, 2018.
+\bibitem{fid} M. Heusel \emph{et al.}, « GANs trained by a two time-scale update rule converge to a local Nash equilibrium », \emph{NeurIPS}, 2017.
+\bibitem{dvc} Iterative, \emph{DVC: Data Version Control}, \url{https://dvc.org}.
+\bibitem{mlflow} M. Zaharia \emph{et al.}, « Accelerating the machine learning lifecycle with MLflow », \emph{IEEE Data Eng. Bull.}, 2018.
+\bibitem{onnx} ONNX Runtime developers, \emph{ONNX Runtime}, \url{https://onnxruntime.ai}.
+\end{thebibliography}
+\end{document}
