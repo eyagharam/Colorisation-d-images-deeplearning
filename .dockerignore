@@ -17,3 +17,6 @@ __pycache__
 .env
 models
 report
+tracking
+tmp
+output

@@ -1,0 +1,130 @@
+schema: '2.0'
+stages:
+  train_unet:
+    cmd: python -m src.models.train --config configs/unet_coco128_full.yaml
+    deps:
+    - path: data/processed/manifests
+      hash: md5
+      md5: e7839465430d1e9270ef7654353942be.dir
+      size: 5661543
+      nfiles: 4
+    - path: src/data/color.py
+      hash: md5
+      md5: ba0f1fdcb06c66ca236659ec2d5f894e
+      size: 1498
+    - path: src/data/dataset.py
+      hash: md5
+      md5: 6cff3beb8849529653e4a26bcec56317
+      size: 1972
+    - path: src/models
+      hash: md5
+      md5: 14e3c8c7ee02e1b905170ab78bdd506c.dir
+      size: 192658
+      nfiles: 20
+    - path: src/utils
+      hash: md5
+      md5: 5a98575b93fa4406c77f7c61d86c5343.dir
+      size: 7113
+      nfiles: 6
+    params:
+      configs/unet_coco128_full.yaml:
+        base_channels: 16
+        batch_size: 2
+        chroma_weight: 0.0
+        early_stopping_patience: 5
+        epochs: 20
+        image_size: 128
+        learning_rate: 0.0002
+        seed: 42
+    outs:
+    - path: reports/metrics/unet_coco128_full.json
+      hash: md5
+      md5: 2d2e69aaa231bdd9853e1408f9394d45
+      size: 600
+  train_pix2pix:
+    cmd: python -m src.models.train --config configs/pix2pix_coco128_full.yaml
+    deps:
+    - path: data/processed/manifests
+      hash: md5
+      md5: e7839465430d1e9270ef7654353942be.dir
+      size: 5661543
+      nfiles: 4
+    - path: src/data/color.py
+      hash: md5
+      md5: ba0f1fdcb06c66ca236659ec2d5f894e
+      size: 1498
+    - path: src/data/dataset.py
+      hash: md5
+      md5: 6cff3beb8849529653e4a26bcec56317
+      size: 1972
+    - path: src/models
+      hash: md5
+      md5: 14e3c8c7ee02e1b905170ab78bdd506c.dir
+      size: 192658
+      nfiles: 20
+    - path: src/utils
+      hash: md5
+      md5: 5a98575b93fa4406c77f7c61d86c5343.dir
+      size: 7113
+      nfiles: 6
+    params:
+      configs/pix2pix_coco128_full.yaml:
+        base_channels: 16
+        batch_size: 2
+        early_stopping_patience: 5
+        epochs: 20
+        image_size: 128
+        lambda_l1: 100.0
+        learning_rate: 0.0002
+        seed: 42
+        spectral_norm: false
+    outs:
+    - path: reports/metrics/pix2pix_coco128_full.json
+      hash: md5
+      md5: 702db82cb2c537bd6e4e295db1437094
+      size: 610
+  train_resnet18:
+    cmd: python -m src.models.train --config
+      configs/unet_resnet18_coco128_full.yaml
+    deps:
+    - path: data/processed/manifests
+      hash: md5
+      md5: e7839465430d1e9270ef7654353942be.dir
+      size: 5661543
+      nfiles: 4
+    - path: src/data/color.py
+      hash: md5
+      md5: ba0f1fdcb06c66ca236659ec2d5f894e
+      size: 1498
+    - path: src/data/dataset.py
+      hash: md5
+      md5: 6cff3beb8849529653e4a26bcec56317
+      size: 1972
+    - path: src/models
+      hash: md5
+      md5: 14e3c8c7ee02e1b905170ab78bdd506c.dir
+      size: 192658
+      nfiles: 20
+    - path: src/utils
+      hash: md5
+      md5: 5a98575b93fa4406c77f7c61d86c5343.dir
+      size: 7113
+      nfiles: 6
+    params:
+      configs/unet_resnet18_coco128_full.yaml:
+        base_channels: 16
+        batch_size: 2
+        early_stopping_patience: 3
+        epochs: 5
+        freeze_encoder: true
+        generator_arch: resnet18_unet
+        image_size: 128
+        learning_rate: 0.0002
+        output_init: neutral
+        pretrained_encoder: true
+        seed: 42
+    outs:
+    - path: reports/metrics/unet_resnet18_coco128_full.json
+      hash: md5
+      md5: 90ea380871b6ff71855fa8855452c413
+      size: 911
