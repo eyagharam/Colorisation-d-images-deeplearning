@@ -73,14 +73,23 @@ jobs:
           SHA: ${{ steps.meta.outputs.sha }}
           RELEASE: ${{ steps.meta.outputs.release }}
         run: |
+          push() {
+            # GHCR returns transient upload errors from time to time: retry.
+            for attempt in 1 2 3 4; do
+              docker push "$1" && return 0
+              echo "::warning::push of $1 failed (attempt $attempt), retrying"
+              sleep $((attempt * 10))
+            done
+            return 1
+          }
           for service in backend frontend mlflow; do
             image="$PREFIX-$service"
-            docker push "$image:$SHA"
+            push "$image:$SHA"
             if [ "$GITHUB_REF" = refs/heads/main ]; then
-              docker tag "$image:$SHA" "$image:latest" && docker push "$image:latest"
+              docker tag "$image:$SHA" "$image:latest" && push "$image:latest"
             fi
             if [ -n "$RELEASE" ]; then
-              docker tag "$image:$SHA" "$image:$RELEASE" && docker push "$image:$RELEASE"
+              docker tag "$image:$SHA" "$image:$RELEASE" && push "$image:$RELEASE"
             fi
           done
           {
