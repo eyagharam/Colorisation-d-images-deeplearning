@@ -8,6 +8,7 @@ MLflow run in the ``colorization_promotions`` experiment.
 import argparse
 import json
 from datetime import datetime, timezone
+from src.ops.console import utf8_console
 
 DEFAULT_METRIC = 'validation_full/mae_ab'
 CHAMPION = 'champion'
@@ -91,6 +92,7 @@ def promote(name, version, *, reason, tracking_uri='sqlite:///mlflow.db',
 
 
 def main():
+    utf8_console()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--name', required=True, help='Registered model name')
     parser.add_argument('--version', required=True,

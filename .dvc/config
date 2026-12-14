@@ -1,7 +1,7 @@
 [core]
-    remote = dagshub
+    remote = b2
 [cache]
     type = copy
-['remote "dagshub"']
-    url = https://dagshub.com/eyagharam/Colorisation-d-images-deeplearning.dvc
-    auth = basic
+['remote "b2"']
+    url = s3://BUCKET_A_REMPLACER/dvc
+    endpointurl = https://ENDPOINT_A_REMPLACER

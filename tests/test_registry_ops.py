@@ -116,8 +116,8 @@ def test_fetch_builds_a_servable_export_only_for_an_approved_champion(store, tmp
 
 
 def test_tokens_never_leave_the_tracking_uri():
-    assert (_without_credentials('https://eya:secret@dagshub.com/eya/repo.mlflow')
-            == 'https://dagshub.com/eya/repo.mlflow')
+    assert (_without_credentials('https://eya:secret@mlflow.example.org/eya/repo')
+            == 'https://mlflow.example.org/eya/repo')
     assert _without_credentials('sqlite:///mlflow.db') == 'sqlite:///mlflow.db'
 
 
