@@ -1,0 +1,15 @@
+# Minimum quality required before a model may be deployed (checked in CI).
+# Absolute limits are set slightly above the current selected model, so a regression fails
+# while the documented ResNet18 result passes. Lower is better for every metric below.
+results: docs/evidence/resultats_finaux_20261127.json
+baseline: unet            # the selected model must beat this model on every listed metric
+max:
+  test:
+    mae_ab: 0.070
+    delta_e00: 10.0
+    lpips: 0.150
+  validation:
+    mae_ab: 0.070
+min_images:
+  test: 4900
+  validation: 11000

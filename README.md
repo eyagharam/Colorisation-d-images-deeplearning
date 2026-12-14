@@ -27,6 +27,23 @@ COCO RGB → audit → manifests train/validation/test → Lab (L → ab)
 - Mesures de qualité, export ONNX, backend FastAPI et frontend React.
 - Tests unitaires, workflows GitHub Actions, Docker Compose, guide détaillé.
 
+## Chaîne MLOps
+
+Description complète : [docs/MLOPS.md](docs/MLOPS.md).
+
+- **DVC** : données, manifestes et modèles sur le stockage partagé DagsHub (`dvc pull -R models data/processed`) ;
+  pipeline `dvc.yaml` avec suivi des hyperparamètres et `dvc metrics show`.
+- **MLflow** : runs et registre ; cycle `candidate` → `champion` par `src/ops/promote.py`
+  (décision tracée), déploiement par `src/ops/fetch_model.py`.
+- **CI** : lint, tests, porte de qualité du modèle (`configs/quality_gate.yaml`), build frontend.
+- **CD** : smoke test des images Docker puis publication sur GitHub Container Registry ;
+  déploiement par `docker-compose.ghcr.yml`.
+- **Monitoring** : `GET /metrics` (Prometheus), tableau de bord Grafana et alertes
+  (`docker compose --profile monitoring up -d`).
+
+Mise en ligne des fichiers présents uniquement sur le PC d'entraînement :
+[docs/A_FAIRE_BINOME.md](docs/A_FAIRE_BINOME.md).
+
 **Important :** pas d'images COCO ni de checkpoints préentraînés dans cette archive.
 Les essais techniques ne constituent pas des résultats expérimentaux finals.
 

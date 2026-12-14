@@ -1,2 +1,7 @@
+[core]
+    remote = dagshub
 [cache]
     type = copy
+['remote "dagshub"']
+    url = https://dagshub.com/eyagharam/Colorisation-d-images-deeplearning.dvc
+    auth = basic

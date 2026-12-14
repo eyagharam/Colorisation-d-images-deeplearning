@@ -1,0 +1,88 @@
+{
+  "uid": "colorizer-api",
+  "title": "Colorisation - API en production",
+  "description": "Santé du service, trafic, latence ONNX et dérive des entrées (statistiques uniquement, aucune image).",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": {"from": "now-30m", "to": "now"},
+  "tags": ["mlops", "colorisation"],
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Modèle chargé",
+      "gridPos": {"h": 5, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "max(colorizer_model_ready)"}],
+      "fieldConfig": {"defaults": {
+        "mappings": [{"type": "value", "options": {"0": {"text": "NON", "color": "red"}, "1": {"text": "OUI", "color": "green"}}}],
+        "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+      }, "overrides": []},
+      "options": {"colorMode": "background", "reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Colorisations réussies (total)",
+      "gridPos": {"h": 5, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(colorizer_predictions_total) or vector(0)"}],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 3, "type": "stat", "title": "Taux d'erreur /predict (5 min)",
+      "gridPos": {"h": 5, "w": 6, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "(sum(rate(colorizer_http_requests_total{route=~\"/predict.*\",status!~\"2..\"}[5m])) or vector(0)) / clamp_min(sum(rate(colorizer_http_requests_total{route=~\"/predict.*\"}[5m])) or vector(0), 1e-9)"}],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "max": 1,
+        "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.05}, {"color": "red", "value": 0.2}]}
+      }, "overrides": []},
+      "options": {"colorMode": "value", "reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 4, "type": "stat", "title": "Dérive de luminosité",
+      "gridPos": {"h": 5, "w": 6, "x": 18, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "max(colorizer_brightness_drift_alert)"}],
+      "fieldConfig": {"defaults": {
+        "mappings": [{"type": "value", "options": {"-1": {"text": "Inconnue (< 50 images)", "color": "blue"}, "0": {"text": "Aucune", "color": "green"}, "1": {"text": "DÉRIVE", "color": "red"}}}],
+        "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}, {"color": "green", "value": 0}, {"color": "red", "value": 1}]}
+      }, "overrides": []},
+      "options": {"colorMode": "background", "reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Requêtes par seconde (route, code HTTP)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (route, status) (rate(colorizer_http_requests_total{route!=\"/metrics\"}[1m]))", "legendFormat": "{{route}} {{status}}"}],
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []}
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Latence ONNX (ms) : médiane et p95",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(colorizer_inference_latency_ms_bucket[5m])))", "legendFormat": "médiane"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(colorizer_inference_latency_ms_bucket[5m])))", "legendFormat": "p95"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "ms"}, "overrides": []}
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Colorisations par version de modèle (5 min)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (model_version, latent) (increase(colorizer_predictions_total[5m]))", "legendFormat": "{{model_version}} latent={{latent}}"}],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Entrées et sorties : luminosité et saturation moyennes",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "colorizer_input_brightness_mean", "legendFormat": "luminosité (dernière image)"},
+        {"refId": "B", "expr": "colorizer_rolling_brightness_mean", "legendFormat": "luminosité (50 dernières)"},
+        {"refId": "C", "expr": "colorizer_output_chroma_mean", "legendFormat": "saturation prédite"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "none"}, "overrides": []}
+    }
+  ]
+}

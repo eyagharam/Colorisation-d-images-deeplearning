@@ -1,6 +1,7 @@
 FROM python:3.12-slim AS dependencies
-COPY backend/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --prefix=/install -r /tmp/requirements.txt
+COPY backend/requirements.txt backend/requirements.lock /tmp/
+# The lock file pins every package to the versions validated by the Docker recipe.
+RUN pip install --no-cache-dir --prefix=/install -r /tmp/requirements.txt -c /tmp/requirements.lock
 
 FROM python:3.12-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

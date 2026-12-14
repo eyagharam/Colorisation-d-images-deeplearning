@@ -1,15 +1,89 @@
-name: Docker build (no push)
+name: CD - Docker build, smoke test and publish
+# Pull requests: build + smoke test only.
+# Push on main or a v* tag: same checks, then publish the images to GitHub Container Registry.
 on:
   push:
     branches: [main, develop]
+    tags: ['v*']
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+env:
+  REGISTRY: ghcr.io
 jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f backend/Dockerfile -t colorizer-backend:ci .
-      - run: docker build -f frontend/Dockerfile -t colorizer-frontend:ci .
-      - run: docker build -f mlflow/Dockerfile -t colorizer-mlflow:ci .
-      - run: docker compose config --quiet
+      - name: Image names and tags
+        id: meta
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "prefix=${REGISTRY}/${owner}/colorizer" >> "$GITHUB_OUTPUT"
+          echo "sha=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "release=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build images
+        env:
+          PREFIX: ${{ steps.meta.outputs.prefix }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          SOURCE: https://github.com/${{ github.repository }}
+        run: |
+          for service in backend frontend mlflow; do
+            docker build -f "$service/Dockerfile" \
+              --label "org.opencontainers.image.source=$SOURCE" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$PREFIX-$service:$SHA" .
+          done
+      - name: Compose files are valid
+        run: |
+          docker compose config --quiet
+          docker compose --profile monitoring --profile tracking config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.ghcr.yml config --quiet
+      - name: Smoke test the backend image (no model mounted)
+        env:
+          IMAGE: ${{ steps.meta.outputs.prefix }}-backend:${{ steps.meta.outputs.sha }}
+        run: |
+          docker run -d --name smoke -p 8000:8000 "$IMAGE"
+          for attempt in $(seq 1 30); do
+            curl -fs http://127.0.0.1:8000/health > health.json && break
+            sleep 1
+          done
+          cat health.json
+          python3 -c "import json; h=json.load(open('health.json')); assert h['status']=='model_unavailable', h"
+          curl -fs http://127.0.0.1:8000/metrics | grep -q '^colorizer_model_ready 0.0'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -F 'file=@README.md;type=text/plain' http://127.0.0.1:8000/predict)
+          test "$code" = 400
+          docker rm -f smoke
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish images
+        if: github.event_name != 'pull_request'
+        env:
+          PREFIX: ${{ steps.meta.outputs.prefix }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          RELEASE: ${{ steps.meta.outputs.release }}
+        run: |
+          for service in backend frontend mlflow; do
+            image="$PREFIX-$service"
+            docker push "$image:$SHA"
+            if [ "$GITHUB_REF" = refs/heads/main ]; then
+              docker tag "$image:$SHA" "$image:latest" && docker push "$image:latest"
+            fi
+            if [ -n "$RELEASE" ]; then
+              docker tag "$image:$SHA" "$image:$RELEASE" && docker push "$image:$RELEASE"
+            fi
+          done
+          {
+            echo "### Images publiées"
+            for service in backend frontend mlflow; do echo "- \`$PREFIX-$service:$SHA\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"

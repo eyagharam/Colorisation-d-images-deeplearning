@@ -44,8 +44,17 @@ stages:
       - src/data/color.py
       - src/models
       - src/utils
-      - configs/unet_coco128_full.yaml
       - data/processed/manifests
+    params:
+      - configs/unet_coco128_full.yaml:
+          - seed
+          - image_size
+          - base_channels
+          - batch_size
+          - epochs
+          - learning_rate
+          - early_stopping_patience
+          - chroma_weight
     metrics:
       - reports/metrics/unet_coco128_full.json:
           cache: false
@@ -57,8 +66,49 @@ stages:
       - src/data/color.py
       - src/models
       - src/utils
-      - configs/pix2pix_coco128_full.yaml
       - data/processed/manifests
+    params:
+      - configs/pix2pix_coco128_full.yaml:
+          - seed
+          - image_size
+          - base_channels
+          - batch_size
+          - epochs
+          - learning_rate
+          - early_stopping_patience
+          - lambda_l1
+          - spectral_norm
     metrics:
       - reports/metrics/pix2pix_coco128_full.json:
           cache: false
+  # Selected model (frozen ImageNet encoder). Encoder weights are checked by SHA256 at load time.
+  train_resnet18:
+    frozen: true
+    cmd: python -m src.models.train --config configs/unet_resnet18_coco128_full.yaml
+    deps:
+      - src/data/dataset.py
+      - src/data/color.py
+      - src/models
+      - src/utils
+      - data/processed/manifests
+    params:
+      - configs/unet_resnet18_coco128_full.yaml:
+          - seed
+          - image_size
+          - base_channels
+          - batch_size
+          - epochs
+          - learning_rate
+          - early_stopping_patience
+          - generator_arch
+          - pretrained_encoder
+          - freeze_encoder
+          - output_init
+    metrics:
+      - reports/metrics/unet_resnet18_coco128_full.json:
+          cache: false
+
+# Final scores (filtered validation/test, FID), versioned in Git: `dvc metrics show`.
+# Compact extract of docs/evidence/resultats_finaux_20261127.json (kept equal by a test).
+metrics:
+  - docs/evidence/scores_finaux.json

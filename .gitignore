@@ -26,7 +26,9 @@ mlartifacts/
 !/models/export/**/*.dvc
 /reports/data/
 /reports/figures/
-/reports/metrics/
+# Small training summaries are versioned so `dvc metrics show` works from Git.
+/reports/metrics/*
+!/reports/metrics/*.json
 .dvc/cache/
 /frontend/node_modules/
 /frontend/dist/

@@ -1,19 +1,28 @@
-"""FastAPI application: /health, /model/metadata, /predict, /predict/visualize."""
+"""FastAPI application: /health, /model/metadata, /predict, /predict/visualize, /metrics."""
 from __future__ import annotations
 
 import base64
 import io
 import logging
-from contextlib import asynccontextmanager
 import os
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from PIL import Image
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from PIL import Image
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from backend.app.monitoring import (
+    HTTP_DURATION,
+    HTTP_REQUESTS,
+    LATENT_READY,
+    MODEL_READY,
+    PREDICTIONS,
+)
 from backend.app.schemas import HealthResponse, ModelMetadata, PredictResponse
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -45,6 +54,8 @@ def create_app() -> FastAPI:
             except Exception as error:
                 app.state.latent_load_error = str(error)
                 logging.getLogger(__name__).exception('Unable to load the optional latent ONNX model')
+        MODEL_READY.set(int(app.state.colorizer is not None))
+        LATENT_READY.set(int(app.state.latent_colorizer is not None))
         yield
 
     app = FastAPI(title='COCO Colorization API', version='1.0.0',
@@ -55,6 +66,27 @@ def create_app() -> FastAPI:
         'http://localhost:3000', 'http://127.0.0.1:3000'],
         allow_credentials=False, allow_methods=['GET', 'POST'], allow_headers=['*'],
         expose_headers=['X-Inference-Latency-Ms'])
+
+    @app.middleware('http')
+    async def count_requests(request: Request, call_next):
+        start = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            # Label by route template (not raw URL) to keep metric cardinality bounded.
+            route = getattr(request.scope.get('route'), 'path', 'unmatched')
+            HTTP_REQUESTS.labels(request.method, route, str(status)).inc()
+            HTTP_DURATION.labels(route).observe(time.perf_counter() - start)
+
+    @app.get('/metrics', include_in_schema=False)
+    async def metrics():
+        MODEL_READY.set(int(app.state.colorizer is not None))
+        LATENT_READY.set(int(app.state.latent_colorizer is not None))
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
     @app.get('/health', response_model=HealthResponse)
     async def health():
         try:
@@ -63,6 +95,7 @@ def create_app() -> FastAPI:
         except ImportError:
             gpu = False
         ready = app.state.colorizer is not None
+        MODEL_READY.set(int(ready))
         return {'status': 'ok' if ready else 'model_unavailable',
                 'model_ready': ready, 'model_version': app.state.colorizer.model_version if ready else None,
                 'gpu_available': gpu, 'latent_available': app.state.latent_colorizer is not None}
@@ -99,6 +132,8 @@ def create_app() -> FastAPI:
                 second = np.random.default_rng(42).standard_normal((1, model.latent_dim))
                 z = ((1 - latent_alpha) * first + latent_alpha * second).astype(np.float32)
                 png, latency = await run_in_threadpool(model.predict_bytes, contents, z=z)
+            PREDICTIONS.labels(getattr(model, 'model_version', 'unknown'),
+                               str(latent_alpha is not None).lower()).inc()
             return png, latency, model
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
