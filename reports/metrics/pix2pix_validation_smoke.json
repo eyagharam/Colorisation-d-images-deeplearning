@@ -1,0 +1,17 @@
+{
+  "model": "pix2pix",
+  "run_id": "6623cc8eb3054ad4a5f23d4704d659e2",
+  "checkpoint": "models\\checkpoints\\pix2pix_best_smoke.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 17.035738354144264,
+    "ssim": 0.5934238694608212,
+    "delta_e00": 20.18668818473816,
+    "mae_ab": 0.19048059359192848
+  },
+  "n_train": 32,
+  "n_validation": 8,
+  "mode": "smoke",
+  "device": "cpu"
+}

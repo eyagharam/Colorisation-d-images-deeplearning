@@ -1,0 +1,20 @@
+{
+  "model": "pix2pix",
+  "run_id": "e8d16fe0d91440c3a9ab32519dd1fd41",
+  "checkpoint": "models\\checkpoints\\pix2pix_coco128_full_best.pt",
+  "best_epoch": 7,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 22.44199136166325,
+    "ssim": 0.8955228836275637,
+    "delta_e00": 11.150009575299919,
+    "mae_ab": 0.07869977408881823
+  },
+  "n_train": 106458,
+  "n_validation": 512,
+  "mode": "full",
+  "device": "cpu",
+  "last_checkpoint": "models/checkpoints/pix2pix_coco128_full_last.pt",
+  "last_epoch": 10,
+  "resumed_from_run": "61756eeaf3204572bea5074aaa5d2219"
+}

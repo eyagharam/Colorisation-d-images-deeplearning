@@ -1,0 +1,12 @@
+{
+  "checkpoint": "models/checkpoints/pix2pix_coco128_full_best.pt",
+  "split": "validation",
+  "n_images": 11829,
+  "metrics": {
+    "psnr": 22.741203851067542,
+    "ssim": 0.8989824653956723,
+    "delta_e00": 11.073515193290445,
+    "mae_ab": 0.0770231190978267
+  },
+  "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+}

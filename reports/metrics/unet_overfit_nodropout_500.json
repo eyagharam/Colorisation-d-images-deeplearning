@@ -1,0 +1,17 @@
+{
+  "model": "unet",
+  "run_id": "b3754eafc9464cc48d921f3146f33e6e",
+  "checkpoint": "models\\checkpoints\\unet_overfit_nodropout_500.pt",
+  "best_epoch": 499,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 28.455563998505596,
+    "ssim": 0.9220057427883148,
+    "delta_e00": 5.202240526676178,
+    "mae_ab": 0.035342137329280376
+  },
+  "n_train": 8,
+  "n_validation": 8,
+  "mode": "overfit",
+  "device": "cpu"
+}

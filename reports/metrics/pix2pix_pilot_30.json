@@ -1,0 +1,17 @@
+{
+  "model": "pix2pix",
+  "run_id": "d2b606d7739547478d1e5240fe73027d",
+  "checkpoint": "models\\checkpoints\\pix2pix_pilot_30.pt",
+  "best_epoch": 14,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 22.415402814082704,
+    "ssim": 0.8814374411012977,
+    "delta_e00": 11.785577472299337,
+    "mae_ab": 0.08115584369079443
+  },
+  "n_train": 1024,
+  "n_validation": 256,
+  "mode": "pilot",
+  "device": "cpu"
+}

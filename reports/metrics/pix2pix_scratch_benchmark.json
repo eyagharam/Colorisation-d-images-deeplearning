@@ -1,0 +1,20 @@
+{
+  "model": "pix2pix",
+  "run_id": "f6724342c087407cb880ce958a00e61e",
+  "checkpoint": "models\\checkpoints\\pix2pix_scratch_benchmark_best.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 20.119567497057307,
+    "ssim": 0.7080590995028615,
+    "delta_e00": 15.675447806715965,
+    "mae_ab": 0.11686624004505575
+  },
+  "n_train": 512,
+  "n_validation": 64,
+  "mode": "benchmark",
+  "device": "cpu",
+  "last_checkpoint": "models/checkpoints/pix2pix_scratch_benchmark_last.pt",
+  "last_epoch": 1,
+  "resumed_from_run": null
+}

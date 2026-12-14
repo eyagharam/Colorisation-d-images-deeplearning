@@ -1,0 +1,17 @@
+{
+  "model": "unet",
+  "run_id": "1d255ae82d5844239486d8e362a9e2d7",
+  "checkpoint": "models\\checkpoints\\unet_best_smoke.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 16.855826021599647,
+    "ssim": 0.5854674093425274,
+    "delta_e00": 20.378883600234985,
+    "mae_ab": 0.19467497803270817
+  },
+  "n_train": 32,
+  "n_validation": 8,
+  "mode": "smoke",
+  "device": "cpu"
+}

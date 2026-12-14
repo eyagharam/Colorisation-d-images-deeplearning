@@ -1,0 +1,23 @@
+{
+  "model_path": "models/export/unet_resnet18_coco128_epoch4/colorizer.onnx",
+  "model_sha256": "d36a6f1d037b48e4f66ae74f67be79291023a5120137787c2d322b1dd9ab75cf",
+  "device": "cpu",
+  "input_size": [
+    640,
+    480
+  ],
+  "model_input_size": 128,
+  "warmups": 1,
+  "repeats": 20,
+  "onnx_only": {
+    "p50_ms": 13.457500004733447,
+    "p95_ms": 13.576550007564947
+  },
+  "decode_to_png": {
+    "p50_ms": 78.17445000546286,
+    "p95_ms": 79.41685998812318
+  },
+  "process_rss_before_load_mb": 58.31640625,
+  "observed_process_rss_peak_mb": 153.1171875,
+  "limitations": "Process RSS, includes Python and imports; observed between calls, not allocator maximum. No HTTP/network/browser latency. Procedural image, concurrent training may affect timing."
+}

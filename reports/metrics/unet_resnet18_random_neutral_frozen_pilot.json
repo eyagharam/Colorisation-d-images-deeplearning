@@ -1,0 +1,22 @@
+{
+  "model": "unet",
+  "run_id": "77e7a36af7cf40be97fc58cebc647ac6",
+  "checkpoint": "models\\checkpoints\\unet_resnet18_random_neutral_frozen_pilot_best.pt",
+  "best_epoch": 3,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 22.934631058972812,
+    "ssim": 0.9110958157107234,
+    "delta_e00": 10.774262647144496,
+    "mae_ab": 0.07567820956683136
+  },
+  "n_train": 8192,
+  "n_validation": 512,
+  "mode": "pilot",
+  "device": "cpu",
+  "generator_arch": "resnet18_unet",
+  "output_init": "neutral",
+  "last_checkpoint": "models/checkpoints/unet_resnet18_random_neutral_frozen_pilot_last.pt",
+  "last_epoch": 5,
+  "resumed_from_run": null
+}

@@ -1,0 +1,17 @@
+{
+  "model": "unet",
+  "run_id": "69b88687569c442799afa25208406597",
+  "checkpoint": "models\\checkpoints\\unet_pilot.pt",
+  "best_epoch": 10,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 23.264867804716605,
+    "ssim": 0.9139748341403902,
+    "delta_e00": 10.6027702530846,
+    "mae_ab": 0.07477708405713202
+  },
+  "n_train": 1024,
+  "n_validation": 256,
+  "mode": "pilot",
+  "device": "cpu"
+}

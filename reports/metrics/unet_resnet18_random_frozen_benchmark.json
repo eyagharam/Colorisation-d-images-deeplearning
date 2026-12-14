@@ -1,0 +1,21 @@
+{
+  "model": "unet",
+  "run_id": "2b61f0312f4e4e4ca953831bfc7821ea",
+  "checkpoint": "models\\checkpoints\\unet_resnet18_random_frozen_benchmark_best.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 18.69854543528994,
+    "ssim": 0.6618360402062535,
+    "delta_e00": 16.704872354865074,
+    "mae_ab": 0.12166102160699666
+  },
+  "n_train": 512,
+  "n_validation": 64,
+  "mode": "benchmark",
+  "device": "cpu",
+  "generator_arch": "resnet18_unet",
+  "last_checkpoint": "models/checkpoints/unet_resnet18_random_frozen_benchmark_last.pt",
+  "last_epoch": 1,
+  "resumed_from_run": null
+}

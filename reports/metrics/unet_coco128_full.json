@@ -1,0 +1,20 @@
+{
+  "model": "unet",
+  "run_id": "2602a72baf344d8295eee930e9ed9f2d",
+  "checkpoint": "models\\checkpoints\\unet_coco128_full_best.pt",
+  "best_epoch": 7,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 23.336718848106447,
+    "ssim": 0.9150487661827356,
+    "delta_e00": 9.815491379005834,
+    "mae_ab": 0.0707064764428651
+  },
+  "n_train": 106458,
+  "n_validation": 512,
+  "mode": "full",
+  "device": "cpu",
+  "last_checkpoint": "models/checkpoints/unet_coco128_full_last.pt",
+  "last_epoch": 10,
+  "resumed_from_run": "eda223c5c87e4299b013758a0da6a35b"
+}

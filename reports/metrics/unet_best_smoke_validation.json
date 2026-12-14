@@ -1,0 +1,12 @@
+{
+  "checkpoint": "models\\checkpoints\\unet_best_smoke.pt",
+  "split": "validation",
+  "n_images": 16,
+  "metrics": {
+    "psnr": 17.606539568806284,
+    "ssim": 0.6028941441327333,
+    "delta_e00": 19.25709593296051,
+    "mae_ab": 0.16742598498240113
+  },
+  "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+}

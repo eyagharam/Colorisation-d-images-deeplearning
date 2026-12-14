@@ -1,0 +1,20 @@
+{
+  "model": "unet",
+  "run_id": "6932cc97831e4a5e9dfc0a54f1c56765",
+  "checkpoint": "models\\checkpoints\\unet_128_20_best.pt",
+  "best_epoch": 18,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 23.10075076288268,
+    "ssim": 0.9136443624738604,
+    "delta_e00": 10.297932427376509,
+    "mae_ab": 0.07395927626748744
+  },
+  "n_train": 8192,
+  "n_validation": 512,
+  "mode": "pilot",
+  "device": "cpu",
+  "last_checkpoint": "models/checkpoints/unet_128_20_last.pt",
+  "last_epoch": 20,
+  "resumed_from_run": null
+}

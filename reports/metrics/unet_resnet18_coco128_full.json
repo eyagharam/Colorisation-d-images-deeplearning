@@ -1,0 +1,27 @@
+{
+  "model": "unet",
+  "run_id": "6ff15fe79d70496d91f47eaaca726442",
+  "checkpoint": "models\\checkpoints\\unet_resnet18_coco128_full_best.pt",
+  "best_epoch": 4,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 23.909374236057523,
+    "ssim": 0.9132130405632779,
+    "delta_e00": 9.161834598053247,
+    "mae_ab": 0.06516744479449699
+  },
+  "n_train": 106458,
+  "n_validation": 512,
+  "mode": "full",
+  "device": "cpu",
+  "generator_arch": "resnet18_unet",
+  "output_init": "neutral",
+  "initialization": {
+    "kind": "imagenet_resnet18_encoder_only",
+    "checkpoint": "F:\\Colorisation_COCO\\torch-cache\\hub\\checkpoints\\resnet18-f37072fd.pth",
+    "sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec"
+  },
+  "last_checkpoint": "models/checkpoints/unet_resnet18_coco128_full_last.pt",
+  "last_epoch": 5,
+  "resumed_from_run": null
+}

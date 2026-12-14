@@ -1,0 +1,12 @@
+{
+  "checkpoint": "models\\checkpoints\\pix2pix_spectral_best_smoke.pt",
+  "split": "validation",
+  "n_images": 16,
+  "metrics": {
+    "psnr": 17.814177642543754,
+    "ssim": 0.6116942204535007,
+    "delta_e00": 19.116981625556946,
+    "mae_ab": 0.16460393276065588
+  },
+  "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+}

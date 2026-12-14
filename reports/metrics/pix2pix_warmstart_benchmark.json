@@ -1,0 +1,26 @@
+{
+  "model": "pix2pix",
+  "run_id": "5a739c0d289a48d89cbaa3964bfae3a5",
+  "checkpoint": "models\\checkpoints\\pix2pix_warmstart_benchmark_best.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 22.876449757456186,
+    "ssim": 0.9117795610800385,
+    "delta_e00": 10.390803158283234,
+    "mae_ab": 0.07191130091086961
+  },
+  "n_train": 512,
+  "n_validation": 64,
+  "mode": "benchmark",
+  "device": "cpu",
+  "initialization": {
+    "checkpoint": "models/checkpoints/unet_coco128_full_best.pt",
+    "sha256": "4d38857fe288005651ec4897e0d9b6e6707f28d5c65b95cb865056fbe56ec04b",
+    "source_epoch": 7,
+    "kind": "unet_generator_weights_only"
+  },
+  "last_checkpoint": "models/checkpoints/pix2pix_warmstart_benchmark_last.pt",
+  "last_epoch": 1,
+  "resumed_from_run": null
+}

@@ -1,0 +1,26 @@
+{
+  "model": "pix2pix",
+  "run_id": "30931b61bfc84af4bdb9a5b2eb061e19",
+  "checkpoint": "models\\checkpoints\\pix2pix_warmstart_pilot_best.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 22.096822629690646,
+    "ssim": 0.8833732028724626,
+    "delta_e00": 11.32967710122466,
+    "mae_ab": 0.07844260041747475
+  },
+  "n_train": 8192,
+  "n_validation": 512,
+  "mode": "pilot",
+  "device": "cpu",
+  "initialization": {
+    "checkpoint": "models/checkpoints/unet_coco128_full_best.pt",
+    "sha256": "4d38857fe288005651ec4897e0d9b6e6707f28d5c65b95cb865056fbe56ec04b",
+    "source_epoch": 7,
+    "kind": "unet_generator_weights_only"
+  },
+  "last_checkpoint": "models/checkpoints/pix2pix_warmstart_pilot_last.pt",
+  "last_epoch": 4,
+  "resumed_from_run": null
+}

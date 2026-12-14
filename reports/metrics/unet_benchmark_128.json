@@ -1,0 +1,17 @@
+{
+  "model": "unet",
+  "run_id": "ad195f8222744be384971938e31a1ba3",
+  "checkpoint": "models\\checkpoints\\unet_benchmark_128.pt",
+  "best_epoch": 1,
+  "selection_metric": "validation/mae_ab",
+  "validation": {
+    "psnr": 22.761735159183264,
+    "ssim": 0.9047320524696261,
+    "delta_e00": 10.922431119251996,
+    "mae_ab": 0.07752157546565286
+  },
+  "n_train": 8192,
+  "n_validation": 512,
+  "mode": "benchmark",
+  "device": "cpu"
+}

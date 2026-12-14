@@ -1,0 +1,18 @@
+{
+  "checkpoint": "models/checkpoints/unet_resnet18_coco128_full_best.pt",
+  "checkpoint_sha256": "bc04ae52d4c4e9b48d24ef6f5563ed355533f6a5a7026bb0c157fa4bcabc5874",
+  "manifest_sha256": "5df7cb2c4c4a9ca18ad476ae5427132e370d7f993f675bddf873a6f2f52fca62",
+  "split": "validation",
+  "n_images": 11829,
+  "image_size": 128,
+  "device": "cpu",
+  "lpips_backbone": null,
+  "fid_feature": null,
+  "metrics": {
+    "psnr": 24.049379371695956,
+    "ssim": 0.9148664420369975,
+    "delta_e00": 9.334779896007728,
+    "mae_ab": 0.06529422079967453
+  },
+  "notes": "CIELAB-based evaluation, same fixed geometric preprocessing"
+}
