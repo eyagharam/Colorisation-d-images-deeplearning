@@ -10,6 +10,8 @@ services:
       - '127.0.0.1:8000:8000'
     volumes:
       - ./models/export:/app/models/export:ro
+      # Brightness reference for the drift alert (reports/data/train_reference_stats.json).
+      - ./reports/data:/app/reports/data:ro
     init: true
   frontend:
     build:

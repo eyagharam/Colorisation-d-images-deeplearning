@@ -24,7 +24,9 @@ mlartifacts/
 /models/export/**
 !/models/export/**/
 !/models/export/**/*.dvc
-/reports/data/
+/reports/data/*
+# Drift reference used by the API monitoring (512 training images, a few numbers).
+!/reports/data/train_reference_stats.json
 /reports/figures/
 # Small training summaries are versioned so `dvc metrics show` works from Git.
 /reports/metrics/*
