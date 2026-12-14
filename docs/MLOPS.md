@@ -5,7 +5,7 @@ chaque étape est versionnée, testée, déployée et surveillée.
 
 ```text
  Données COCO ──DVC──► Entraînement ──MLflow──► Registre (candidate)
-  (dagshub)          (dvc.yaml, params)     │   runs, métriques     │
+  (B2, S3)           (dvc.yaml, params)     │   runs, métriques     │
                                             │                       ▼ promote.py (règle + trace)
                                             │                 Registre (champion)
                                             ▼                       │ fetch_model.py
@@ -20,17 +20,18 @@ chaque étape est versionnée, testée, déployée et surveillée.
 ## 1. Versionnement des données et des modèles (DVC)
 
 - Git ne contient que les pointeurs `.dvc` (hash MD5) des données, manifestes et modèles.
-- Stockage distant partagé : `dagshub` (`.dvc/config`). Les identifiants restent dans
-  `.dvc/config.local`, jamais commité.
-- Récupérer les modèles et manifestes :
+- Stockage distant partagé : remote `b2` (`.dvc/config`), un bucket Backblaze B2 compatible S3
+  (offre gratuite de 10 Go). Les clés d'accès restent dans `.dvc/config.local`, jamais commité.
+- Récupérer les modèles, les manifestes et l'historique MLflow :
   ```powershell
-  dvc remote modify dagshub --local user <utilisateur_dagshub>
-  dvc remote modify dagshub --local password <jeton_dagshub>
+  dvc remote modify b2 --local access_key_id <keyID>
+  dvc remote modify b2 --local secret_access_key <applicationKey>
   dvc pull -R models data/processed
+  dvc pull tracking.dvc
   ```
   (`-R` cherche tous les pointeurs `.dvc` dans ces dossiers.) Les images COCO brutes
-  (environ 20 Go) sont publiques : elles peuvent être poussées sur DagsHub, ou
-  retéléchargées depuis cocodataset.org puis vérifiées par `dvc status`.
+  (environ 20 Go) sont publiques : elles sont retéléchargées depuis cocodataset.org puis
+  vérifiées par `dvc status`, sans occuper le stockage partagé.
 - Pipeline `dvc.yaml` : audit, split, puis entraînement U-Net, Pix2Pix et ResNet18. Chaque
   étape d'entraînement suit ses hyperparamètres (`params`) et ses métriques. Les étapes sont
   **gelées** (`frozen: true`) : `dvc repro` ne relance pas des heures de calcul par erreur.
@@ -44,8 +45,16 @@ chaque étape est versionnée, testée, déployée et surveillée.
 ## 2. Suivi des expériences et registre (MLflow)
 
 - Chaque entraînement enregistre paramètres, courbes par époque, checkpoint et figures.
-- Serveur partagé : `https://dagshub.com/eyagharam/Colorisation-d-images-deeplearning.mlflow`
-  (copie de la base locale par `python -m src.ops.sync_mlflow`, rejouable sans doublon).
+- Serveur MLflow : service `mlflow` de `docker-compose.yml` (profil `tracking`), données dans
+  le dossier `tracking/` (`mlflow.db` + `mlartifacts/`), lui-même **versionné par DVC**
+  (`tracking.dvc`). Les artefacts y sont référencés en `mlflow-artifacts:/…` (et non par un
+  chemin absolu du PC d'entraînement) : le dossier s'ouvre tel quel sur n'importe quelle machine.
+- Ce dossier est rempli une fois depuis la base locale d'entraînement par
+  `python -m src.ops.sync_mlflow --target http://127.0.0.1:5000` (rejouable sans doublon).
+  ```powershell
+  docker compose -f docker-compose.yml -f docker-compose.ghcr.yml --profile tracking up -d mlflow
+  # interface : http://localhost:5000
+  ```
 - Cycle de vie d'un modèle dans le registre :
 
   | Étape | Script | Effet |
@@ -58,7 +67,7 @@ chaque étape est versionnée, testée, déployée et surveillée.
   python -m src.ops.promote --name coco-colorizer-resnet18 --version candidate `
       --baseline coco-colorizer-unet@candidate --reason "Règle de sélection figée avant le test"
   python -m src.ops.fetch_model --name coco-colorizer-resnet18 --alias champion `
-      --output models/export/registry_champion
+      --output models/export/registry_champion --tracking-uri http://127.0.0.1:5000
   $env:COLORIZER_EXPORT = "registry_champion"; docker compose up -d
   ```
 
@@ -114,8 +123,8 @@ le **rollback**.
 | Élément | Où |
 |---|---|
 | Code | Git (GitHub) |
-| Données, manifestes, checkpoints, exports ONNX | DVC (DagsHub) |
+| Données, manifestes, checkpoints, exports ONNX | DVC (Backblaze B2) |
 | Hyperparamètres | `configs/*.yaml`, suivis par `dvc.yaml` |
 | Graine | 42, et états aléatoires sauvegardés dans les checkpoints de reprise |
-| Expériences et modèles | MLflow (DagsHub) |
+| Expériences et modèles | MLflow (`tracking/`, versionné par DVC) |
 | Environnement d'exécution | images Docker publiées, versions figées dans `backend/requirements.lock` |

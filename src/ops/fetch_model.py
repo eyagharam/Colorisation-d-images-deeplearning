@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import numpy as np
+from src.ops.console import utf8_console
 
 
 def _sha256(path):
@@ -77,6 +78,7 @@ def fetch(name, alias='champion', *, output, tracking_uri='sqlite:///mlflow.db')
 
 
 def main():
+    utf8_console()
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--name', required=True)

@@ -4,3 +4,4 @@ dvc>=3,<5
 onnx>=1.17,<2
 onnxruntime>=1.19,<2
 onnxscript>=0.4,<1
+dvc-s3>=3,<4

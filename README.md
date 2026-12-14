@@ -31,7 +31,7 @@ COCO RGB → audit → manifests train/validation/test → Lab (L → ab)
 
 Description complète : [docs/MLOPS.md](docs/MLOPS.md).
 
-- **DVC** : données, manifestes et modèles sur le stockage partagé DagsHub (`dvc pull -R models data/processed`) ;
+- **DVC** : manifestes, modèles et historique MLflow sur un stockage S3 partagé (Backblaze B2) (`dvc pull -R models data/processed`, `dvc pull tracking.dvc`) ;
   pipeline `dvc.yaml` avec suivi des hyperparamètres et `dvc metrics show`.
 - **MLflow** : runs et registre ; cycle `candidate` → `champion` par `src/ops/promote.py`
   (décision tracée), déploiement par `src/ops/fetch_model.py`.

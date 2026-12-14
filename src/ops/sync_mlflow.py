@@ -1,11 +1,14 @@
 """Copy a local MLflow history (runs + Model Registry) to a remote tracking server.
 
-Used once to publish the experiments recorded in the local ``mlflow.db`` to a shared
-server such as DagsHub, so reviewers can browse them without the training machine::
+Used once to copy the experiments recorded in the local ``mlflow.db`` (whose artifact
+URIs are absolute paths of the training machine) into the ``tracking/`` MLflow server of
+docker-compose. That server stores artifacts as portable ``mlflow-artifacts:/`` URIs, so the
+``tracking/`` folder can be versioned with DVC and reopened on any machine::
 
-    set MLFLOW_TRACKING_USERNAME=<user>   &  set MLFLOW_TRACKING_PASSWORD=<token>
-    python -m src.ops.sync_mlflow --source sqlite:///mlflow.db \
-        --target https://dagshub.com/<user>/<repo>.mlflow
+    docker compose --profile tracking up -d mlflow
+    python -m src.ops.sync_mlflow --source sqlite:///mlflow.db --target http://127.0.0.1:5000
+
+Also works with any authenticated remote server (MLFLOW_TRACKING_USERNAME/PASSWORD).
 
 Idempotent: every copied run and model version carries ``sync.source_*`` tags, and a
 rerun skips what is already present. Source data are only read, never modified.
@@ -15,6 +18,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from src.ops.console import utf8_console
 
 PAGE = 500
 SYNC_RUN = 'sync.source_run_id'
@@ -157,6 +161,7 @@ def sync(source, target, *, max_artifact_mb=500):
 
 
 def main():
+    utf8_console()
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--source', default='sqlite:///mlflow.db')

@@ -28,9 +28,10 @@ services:
       context: .
       dockerfile: mlflow/Dockerfile
     working_dir: /tracking
-    command: mlflow server --backend-store-uri sqlite:////tracking/mlflow.db --host 0.0.0.0 --port 5000 --workers 1 --allowed-hosts localhost:*,127.0.0.1:* --cors-allowed-origins http://localhost:5000,http://127.0.0.1:5000
+    command: mlflow server --backend-store-uri sqlite:////tracking/mlflow.db --artifacts-destination /tracking/mlartifacts --serve-artifacts --host 0.0.0.0 --port 5000 --workers 1 --allowed-hosts localhost:*,127.0.0.1:* --cors-allowed-origins http://localhost:5000,http://127.0.0.1:5000
     volumes:
-      - mlflow_tracking:/tracking
+      # Versioned with DVC (tracking.dvc): the history and registry are shared via the B2 remote.
+      - ./tracking:/tracking
     ports:
       - '127.0.0.1:5000:5000'
   prometheus:
@@ -63,6 +64,5 @@ services:
     depends_on:
       - prometheus
 volumes:
-  mlflow_tracking:
   prometheus_data:
   grafana_data:

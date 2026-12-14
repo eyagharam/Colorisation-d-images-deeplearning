@@ -39,3 +39,6 @@ mlartifacts/
 *.aux
 *.toc
 *.synctex.gz
+
+# MLflow server data of docker-compose (versioned with DVC: tracking.dvc)
+/tracking/
