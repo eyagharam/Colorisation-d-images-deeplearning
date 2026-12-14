@@ -31,6 +31,8 @@ def main(name='b2'):
     client = botocore.session.get_session().create_client(
         's3', endpoint_url=endpoint, region_name=region,
         aws_access_key_id=key_id, aws_secret_access_key=remote['secret_access_key'],
+        # Same setting as DVC: True, False or a CA bundle path (TLS-inspecting networks).
+        verify=remote.get('ssl_verify', True),
         config=Config(request_checksum_calculation='when_required',
                       response_checksum_validation='when_required'))
     try:
