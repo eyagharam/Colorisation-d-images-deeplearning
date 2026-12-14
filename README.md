@@ -35,6 +35,8 @@ Description complète : [docs/MLOPS.md](docs/MLOPS.md).
   pipeline `dvc.yaml` avec suivi des hyperparamètres et `dvc metrics show`.
 - **MLflow** : runs et registre ; cycle `candidate` → `champion` par `src/ops/promote.py`
   (décision tracée), déploiement par `src/ops/fetch_model.py`.
+- **Orchestration (Prefect)** : flows `pipeline-mlops` et `surveillance-production`, relances
+  automatiques et alertes en cas d'échec d'une task (`src/orchestration/flows.py`).
 - **CI** : lint, tests, porte de qualité du modèle (`configs/quality_gate.yaml`), build frontend.
 - **CD** : smoke test des images Docker puis publication sur GitHub Container Registry ;
   déploiement par `docker-compose.ghcr.yml`.

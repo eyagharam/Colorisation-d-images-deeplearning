@@ -71,6 +71,33 @@ chaque étape est versionnée, testée, déployée et surveillée.
   $env:COLORIZER_EXPORT = "registry_champion"; docker compose up -d
   ```
 
+## 2 bis. Orchestration (Prefect)
+
+Fichier : `src/orchestration/flows.py`. Serveur et interface : service `prefect` de
+`docker-compose.yml` (profil `orchestration`), http://localhost:4200.
+
+| Flow | Tasks (dans l'ordre) | Déclenchement |
+|---|---|---|
+| `pipeline-mlops` | 1 données DVC → 2 porte de qualité → 3 comparaison MLflow → 4 promotion du champion → 5 déploiement du modèle → 6 contrôle de l'API (vraie colorisation) → 7 alertes Prometheus | à la demande (bouton *Run*) |
+| `surveillance-production` | 6 contrôle de l'API → 7 alertes Prometheus | toutes les 2 minutes |
+
+**Si une task s'arrête** : Prefect la relance (`retries`, par exemple 3 fois toutes les 5 s pour
+le contrôle de l'API). Si elle échoue encore, le hook `on_failure` déclenche une **alerte** (fichier
+`reports/monitoring/orchestration_alerts.jsonl`, log ERROR dans Prefect, message Discord/Slack si
+`ALERT_WEBHOOK_URL` est défini) ; les tasks suivantes ne sont pas exécutées et le flow passe en
+*Failed*, ce qui déclenche une seconde alerte au niveau du flow. Aucune task ne relance
+d'entraînement.
+
+```powershell
+docker compose --profile orchestration up -d prefect
+$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
+python -m src.orchestration.flows run       # une exécution du pipeline
+python -m src.orchestration.flows serve     # déploiements : bouton Run + surveillance planifiée
+# Démonstration d'une panne :
+docker compose stop backend                 # la task 6 échoue, est relancée, puis alerte
+docker compose start backend
+```
+
 ## 3. Intégration continue (`.github/workflows/ci-tests.yml`)
 
 À chaque push et pull request :

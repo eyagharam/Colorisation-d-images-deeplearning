@@ -42,7 +42,7 @@ jobs:
       - name: Compose files are valid
         run: |
           docker compose config --quiet
-          docker compose --profile monitoring --profile tracking config --quiet
+          docker compose --profile monitoring --profile tracking --profile orchestration config --quiet
           docker compose -f docker-compose.yml -f docker-compose.ghcr.yml config --quiet
       - name: Smoke test the backend image (no model mounted)
         env:
