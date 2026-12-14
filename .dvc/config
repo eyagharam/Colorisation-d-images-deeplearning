@@ -3,5 +3,5 @@
 [cache]
     type = copy
 ['remote "b2"']
-    url = s3://BUCKET_A_REMPLACER/dvc
-    endpointurl = https://ENDPOINT_A_REMPLACER
+    url = s3://colrisation/dvc
+    endpointurl = https://s3.eu-central-003.backblazeb2.com
